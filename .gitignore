@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Builds & frameworks
+.next/
+out/
+dist/
+build/
+coverage/
+
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# AWS / Amplify local generated outputs
+.amplify/
+amplify_outputs.json
+amplifyconfiguration.json
+
+# OS / IDE / logs
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.vscode/
+.idea/
+tmp/
