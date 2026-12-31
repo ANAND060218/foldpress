@@ -91,6 +91,7 @@ export function wrap(
   size: number,
   font = "serif",
   bold = false,
+  tracking = 0,
 ) {
   let ctx: CanvasRenderingContext2D | null = null;
   if (typeof document !== "undefined") {
@@ -98,7 +99,8 @@ export function wrap(
     if (ctx) ctx.font = (bold ? "bold " : "") + size + "px " + font;
   }
   const measure = (str: string) =>
-    ctx ? ctx.measureText(str).width : str.length * size * 0.54;
+    (ctx ? ctx.measureText(str).width : str.length * size * 0.54) +
+    tracking * str.length;
   return s.split("\n").flatMap((para) => {
     const a: string[] = [];
     let l = "";
@@ -408,7 +410,7 @@ function motif(id: number, c: string[]) {
   ];
   return items[id];
 }
-function stampArt(kind: NonNullable<Layer["stamp"]>, c: string) {
+function stampArt(kind: NonNullable<Layer["stamp"]>, c: string): string {
   const rays = (n: number, r: number, len: number) =>
     loop(n, (i) =>
       group(
@@ -417,6 +419,97 @@ function stampArt(kind: NonNullable<Layer["stamp"]>, c: string) {
       ),
     );
   switch (kind) {
+    case "heart":
+      return path("M50 93Q-18 40 14 16Q34 0 50 24Q66 0 86 16Q118 40 50 93", c);
+    case "burst":
+      return path(
+        "M4 27L34 31L38 1L53 24L77 6L71 35L98 32L80 53L98 75L64 69L55 99L39 76L7 92L20 61L1 56L22 44Z",
+        c,
+      );
+    case "halftone":
+      return loop(100, (i) =>
+        circle(
+          (i % 10) * 10 + 5,
+          Math.floor(i / 10) * 10 + 5,
+          4.5 - i * 0.038,
+          c,
+        ),
+      );
+    case "tape":
+      return (
+        path("M1 19L99 8L95 25L99 34L94 45L98 61L3 80L8 63L2 50L8 37Z", c) +
+        loop(9, (i) => stroke("M" + (i * 9 + 12) + " 35l5 19", "#fff8e5", 2))
+      );
+    case "frame":
+      return (
+        box(3, 3, 94, 94, "none", 'stroke="' + c + '" stroke-width="5"') +
+        box(10, 10, 80, 80, "none", 'stroke="' + c + '"')
+      );
+    case "pin":
+      return (
+        path("M50 99Q18 61 18 35A32 32 0 1 1 82 35Q82 61 50 99", c) +
+        circle(50, 34, 14, "#fffbeb")
+      );
+    case "sparkline":
+      return stroke("M3 68H22L31 48L41 85L56 11L65 61L75 42L83 68H97", c, 6);
+    case "callout":
+      return path("M1 10H99V72H49L12 97L23 72H1Z", c);
+    case "divider":
+      return (
+        stroke("M1 50H35M65 50H99", c, 4) + path("M50 28L63 50L50 72L37 50Z", c)
+      );
+    case "bolt":
+      return path("M50 1H84L58 37H89L20 99L39 55H13Z", c);
+    case "moon":
+      return path("M78 5A47 47 0 1 0 95 77A54 54 0 0 1 78 5", c);
+    case "film":
+      return (
+        box(0, 8, 100, 84, c) +
+        box(6, 23, 88, 54, "#fff7df") +
+        loop(
+          7,
+          (i) =>
+            box(4 + i * 14, 11, 9, 8, "white") +
+            box(4 + i * 14, 81, 9, 8, "white"),
+        )
+      );
+    case "boom":
+    case "pop":
+    case "zip":
+      return group(
+        "rotate(-12 50 50)",
+        (kind === "pop"
+          ? circle(50, 50, 42, c)
+          : kind === "boom"
+            ? stampArt("burst", c)
+            : path("M2 40L98 30V64L12 70", c)) +
+          text(
+            50,
+            58,
+            kind.toUpperCase() + "!",
+            "#fffdf6",
+            22,
+            "sans-serif",
+            800,
+            "middle",
+          ),
+      );
+    case "leaf":
+      return (
+        path("M7 86Q-7 10 93 5Q99 102 7 86", c) +
+        stroke("M2 97L77 21", "white", 3)
+      );
+    case "ticket":
+      return (
+        path("M2 12H98V38A12 12 0 0 0 98 62V88H2V62A12 12 0 0 0 2 38Z", c) +
+        loop(7, (i) => circle(68, 20 + i * 10, 2, "white"))
+      );
+    case "compass":
+      return (
+        circle(50, 50, 48, c) +
+        circle(50, 50, 44, "white") +
+        path("M68 10L56 56L32 90L44 44Z", c)
+      );
     case "speed":
       return rays(42, 31, 18);
     case "sun":
@@ -493,8 +586,18 @@ export function drawLayer(l: Layer) {
   const { w, h, color: c, size: z } = l;
   let s = "",
     style = 'stroke="' + c + '" stroke-width="' + Math.min(z, 15) + '"';
+  if (l.weight !== undefined || l.border || l.dash)
+    style =
+      'stroke="' +
+      (l.border || c) +
+      '" stroke-width="' +
+      (l.weight ?? Math.min(z, 15)) +
+      '" stroke-dasharray="' +
+      (l.dash === "dashed" ? "7 5" : l.dash === "dotted" ? "2 4" : "none") +
+      '"';
   if (l.kind === "pen") s = stroke(l.path, c, z);
-  if (l.kind === "rect") s = box(0, 0, w, h, l.fill ? c : "none", style);
+  if (l.kind === "rect")
+    s = box(0, 0, w, h, l.fill ? l.background || c : "none", style);
   if (l.kind === "oval")
     s =
       '<ellipse cx="' +
@@ -506,11 +609,15 @@ export function drawLayer(l: Layer) {
       '" ry="' +
       h / 2 +
       '" fill="' +
-      (l.fill ? c : "none") +
+      (l.fill ? l.background || c : "none") +
       '" ' +
       style +
       "/>";
-  if (l.kind === "star") s = star(w / 2, h / 2, w / 2, c);
+  if (l.kind === "star")
+    s = group(
+      "scale(" + w / 100 + " " + h / 100 + ")",
+      l.stamp ? stampArt(l.stamp, c) : star(50, 50, 50, c),
+    );
   if (l.kind === "arrow")
     s = stroke(
       "M0 0L" + w + " " + h + "l-31 -4M" + w + " " + h + "l-10 -28",
@@ -526,71 +633,199 @@ export function drawLayer(l: Layer) {
       '" height="' +
       h +
       '" preserveAspectRatio="xMidYMid slice"/>';
-  if (l.kind === "bubble")
+  if (l.kind === "photo" && !l.src)
     s =
-      box(0, 0, w, h, "#fffdf6", 'stroke="#152e35" stroke-width="3" rx="32"') +
-      path(
-        "M30 " + (h - 2) + "l-6 27 44-27",
-        "#fffdf6",
-        'stroke="#152e35" stroke-width="3"',
+      box(0, 0, w, h, "#d7e7dd", 'stroke="#35695d" stroke-dasharray="5 3"') +
+      group(
+        "translate(" +
+          w * 0.275 +
+          " " +
+          h * 0.22 +
+          ")scale(" +
+          w * 0.0045 +
+          " " +
+          h * 0.005 +
+          ")",
+        stampArt("mountains", "#649486"),
+      ) +
+      text(
+        w / 2,
+        h * 0.86,
+        "+ PHOTO",
+        "#153831",
+        Math.min(12, w / 8, h / 6),
+        "monospace",
+        700,
+        "middle",
       );
-  if (l.stamp)
-    s = group("scale(" + w / 100 + " " + h / 100 + ")", stampArt(l.stamp, c));
-  if (l.kind === "bubble" && l.style && l.style !== "speech") {
-    const edge = 'stroke="#152e35" stroke-width="3"';
-    if (l.style === "box")
-      s = box(5, 5, w, h, "#152e35") + box(0, 0, w, h, "#fff0b8", edge);
-    if (l.style === "thought")
+  const edge = l.border || "#152e35",
+    weight = l.weight ?? 3,
+    bg =
+      l.background ||
+      (["sticky", "box"].includes(l.style || "") ? "#ffedab" : "#fffdf6");
+  const pen =
+    'stroke="' +
+    edge +
+    '" stroke-width="' +
+    weight +
+    '" stroke-linejoin="round" stroke-dasharray="' +
+    (l.dash === "dotted"
+      ? "2 4"
+      : l.dash === "dashed" || (!l.dash && l.style === "whisper")
+        ? "7 5"
+        : "none") +
+    '"';
+  if (l.kind === "bubble") {
+    const k = l.style || "speech",
+      tx = l.tailX ?? 21,
+      ty = l.tailY ?? h + 25;
+    const tail = path(
+      "M" +
+        w * 0.22 +
+        " " +
+        (h - 3) +
+        "L" +
+        tx +
+        " " +
+        ty +
+        "L" +
+        w * 0.4 +
+        " " +
+        (h - 3),
+      bg,
+      pen,
+    );
+    s = box(0, 0, w, h, bg, pen + ' rx="' + Math.min(h / 2, 32) + '"');
+    if (k === "speech" || k === "whisper") s += tail;
+    if (k === "thought")
+      s +=
+        circle((w * 0.3 + tx) / 2, (h + ty) / 2, 8, edge) +
+        circle((w * 0.3 + tx) / 2, (h + ty) / 2, 5, bg) +
+        circle(tx, ty, 4, edge);
+    if (k === "shout")
       s =
-        box(0, 0, w, h, "#fffdf6", edge + ' rx="32"') +
-        circle(35, h + 8, 8, "#152e35") +
-        circle(35, h + 8, 5, "#fffdf6") +
-        circle(20, h + 23, 4, "#152e35");
-    if (l.style === "shout")
-      s = path(
-        "M0 0L" +
-          w * 0.28 +
-          " 2L" +
-          w * 0.36 +
-          " -16L" +
-          w * 0.43 +
-          " 0L" +
-          w +
-          " 0L" +
-          (w - 2) +
-          " " +
-          h * 0.4 +
-          "L" +
-          (w + 16) +
-          " " +
-          h * 0.53 +
-          "L" +
-          w +
-          " " +
-          h * 0.6 +
-          "V" +
-          h +
-          "H55L18 " +
-          (h + 25) +
-          "L28 " +
-          h +
-          "H0V" +
-          h * 0.6 +
-          "L-12 " +
-          h * 0.48 +
-          "L0 " +
-          h * 0.4 +
-          "Z",
-        "#fffdf6",
-        edge,
-      );
+        path(
+          "M0 0L" +
+            w * 0.33 +
+            " 2l11 -18 15 16H" +
+            w +
+            "v" +
+            h * 0.36 +
+            "l16 8 -16 9V" +
+            h +
+            "H0V" +
+            h * 0.54 +
+            "l-14 -9 14 -9Z",
+          bg,
+          pen,
+        ) + tail;
+    if (k === "box") s = box(5, 5, w, h, edge) + box(0, 0, w, h, bg, pen);
+    if (k === "banner") s = box(0, 0, w, h, bg, pen) + box(0, 0, 7, h, edge);
+    if (k === "sticky")
+      s =
+        box(0, 0, w, h, bg, pen) +
+        box(w * 0.32, -6, w * 0.36, 13, "#dd9e64", 'opacity=".79"');
+    if (k === "retro")
+      s =
+        box(0, 0, w, h, bg, pen) +
+        box(
+          6,
+          6,
+          w - 12,
+          h - 12,
+          "none",
+          'stroke="' + edge + '" stroke-width="3" stroke-dasharray="3 5"',
+        );
+    if (k === "ribbon")
+      s =
+        path(
+          "M-20 9H" +
+            (w + 20) +
+            "l-13 " +
+            h / 2 +
+            " 13 " +
+            h / 2 +
+            "H-20l13 -" +
+            h / 2 +
+            "Z",
+          edge,
+        ) + box(0, 0, w, h, bg, pen);
+    if (k === "double")
+      s =
+        box(0, 0, w, h, bg, pen + ' rx="8"') +
+        box(6, 6, w - 12, h - 12, "none", 'stroke="' + edge + '" rx="5"');
+    if (k === "typewriter")
+      s =
+        box(0, 0, w, h, bg, pen) +
+        loop(6, (i) => circle(5, 6 + (i * (h - 12)) / 5, 2, edge)) +
+        stroke("M11 " + (h - 6) + "H" + (w - 7), edge, 1);
+    if (k === "sketch")
+      s =
+        path(
+          "M1 3Q" +
+            w * 0.65 +
+            " -7 " +
+            w +
+            " 2L" +
+            (w - 3) +
+            " " +
+            h +
+            "Q" +
+            w * 0.5 +
+            " " +
+            (h - 6) +
+            " 0 " +
+            h +
+            "Z",
+          bg,
+          pen,
+        ) + tail;
   }
-  if (l.kind === "text" || l.kind === "bubble")
-    s += wrap(l.text, w - 26, z, l.font, l.bold)
-      .map((v, j) =>
-        text(13, z * (1 + j * 1.15) + 5, v, c, z, l.font, l.bold ? 700 : 400),
-      )
-      .join("");
+  if (l.kind === "photo" && l.weight) s += box(0, 0, w, h, "none", pen);
+  if (l.kind === "text" && l.background)
+    s = box(0, 0, w, h, bg, l.weight ? pen : "");
+  if (l.kind === "text" || l.kind === "bubble") {
+    const face = l.style === "typewriter" ? "monospace" : l.font;
+    s +=
+      '<g font-style="' +
+      (l.italic ? "italic" : "normal") +
+      '">' +
+      wrap(l.text, w - 26, z, face, l.bold, l.tracking)
+        .map((v, j) =>
+          text(
+            l.align === "center" ? w / 2 : l.align === "right" ? w - 13 : 13,
+            z * (1 + j * (l.leading ?? 1.15)) + 5,
+            v,
+            c,
+            z,
+            face,
+            l.bold ? 700 : 400,
+            l.align === "center"
+              ? "middle"
+              : l.align === "right"
+                ? "end"
+                : "start",
+            l.tracking ?? 0,
+          ),
+        )
+        .join("") +
+      "</g>";
+  }
+  if (l.flipX || l.flipY)
+    s = group(
+      "translate(" +
+        (l.flipX ? w : 0) +
+        " " +
+        (l.flipY ? h : 0) +
+        ")scale(" +
+        (l.flipX ? -1 : 1) +
+        " " +
+        (l.flipY ? -1 : 1) +
+        ")",
+      s,
+    );
+  if (l.shadow)
+    s = '<g style="filter:drop-shadow(4px 5px 2px #12263055)">' + s + "</g>";
   return group(
     "translate(" +
       l.x +
@@ -741,11 +976,14 @@ export function issues(b: Book) {
           Math.abs(l.y + l.h / 2 - 297) + ey > 280
         )
           add("Photo crosses the 3 mm safe area. Check the cut and crease.");
-        if (!p.alt) add("Add an image description for readers");
+        if (!l.src) add("Fill the empty photo frame.");
+        else if (!p.alt) add("Add an image description for readers");
       }
       if (
         ["text", "bubble"].includes(l.kind) &&
-        wrap(l.text, l.w - 26, l.size, l.font, l.bold).length * l.size * 1.15 >
+        wrap(l.text, l.w - 26, l.size, l.font, l.bold, l.tracking).length *
+          l.size *
+          (l.leading ?? 1.15) >
           l.h
       )
         add("Text exceeds its frame");

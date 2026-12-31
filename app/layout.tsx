@@ -2,6 +2,8 @@ import "./styles.css";
 import "./interface.css";
 import "./finish.css";
 import "./photoComic.css";
+import "@fontsource/bangers/latin-400.css";
+import "@fontsource/space-grotesk/latin-400.css";
 import "@fontsource/dm-sans/latin-400.css";
 import "@fontsource/dm-sans/latin-500.css";
 import "@fontsource/dm-sans/latin-700.css";

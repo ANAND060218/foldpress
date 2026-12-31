@@ -147,6 +147,62 @@ export const imageData = z
   .string()
   .max(620000)
   .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/);
+export const styles = [
+  "speech",
+  "thought",
+  "shout",
+  "whisper",
+  "box",
+  "banner",
+  "sticky",
+  "retro",
+  "ribbon",
+  "double",
+  "typewriter",
+  "sketch",
+] as const;
+export const typefaces = [
+  "serif",
+  "sans-serif",
+  "cursive",
+  "monospace",
+  "Fraunces",
+  "DM Sans",
+  "Caveat",
+  "IBM Plex Mono",
+  "Bangers",
+  "Space Grotesk",
+] as const;
+export const stamps = [
+  "speed",
+  "sun",
+  "cloud",
+  "spark",
+  "postmark",
+  "mountains",
+  "city",
+  "waves",
+  "rain",
+  "trees",
+  "heart",
+  "burst",
+  "halftone",
+  "tape",
+  "frame",
+  "pin",
+  "sparkline",
+  "callout",
+  "divider",
+  "bolt",
+  "moon",
+  "film",
+  "boom",
+  "pop",
+  "zip",
+  "leaf",
+  "ticket",
+  "compass",
+] as const;
 export const nodeSchema = z
   .object({
     id: z.string().max(80),
@@ -168,7 +224,7 @@ export const nodeSchema = z
     color,
     alpha: z.number().min(0).max(1),
     size: z.number().min(1).max(160),
-    font: z.enum(["serif", "sans-serif", "cursive", "monospace"]),
+    font: z.enum(typefaces),
     text: z.string().max(400),
     path: z
       .string()
@@ -179,21 +235,21 @@ export const nodeSchema = z
     hidden: z.boolean(),
     bold: z.boolean(),
     fill: z.boolean(),
-    style: z.enum(["speech", "thought", "shout", "box"]).optional(),
-    stamp: z
-      .enum([
-        "speed",
-        "sun",
-        "cloud",
-        "spark",
-        "postmark",
-        "mountains",
-        "city",
-        "waves",
-        "rain",
-        "trees",
-      ])
-      .optional(),
+    style: z.enum(styles).optional(),
+    stamp: z.enum(stamps).optional(),
+    italic: z.boolean().optional(),
+    flipX: z.boolean().optional(),
+    flipY: z.boolean().optional(),
+    shadow: z.boolean().optional(),
+    align: z.enum(["left", "center", "right"]).optional(),
+    leading: z.number().min(0.7).max(3).optional(),
+    tracking: z.number().min(-2).max(10).optional(),
+    background: color.optional(),
+    border: color.optional(),
+    weight: z.number().min(0).max(18).optional(),
+    dash: z.enum(["solid", "dashed", "dotted"]).optional(),
+    tailX: coord.optional(),
+    tailY: coord.optional(),
   })
   .strict();
 export type Layer = z.infer<typeof nodeSchema>;

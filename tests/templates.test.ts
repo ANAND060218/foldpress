@@ -11,8 +11,8 @@ import {
 } from "../lib/book";
 import { pageSVG, issues } from "../lib/art";
 
-test("44 templates are valid, isolated documents", () => {
-  assert.equal(new Set(templates.map((t) => t.title)).size, 44);
+test("104 templates are valid, isolated documents", () => {
+  assert.equal(new Set(templates.map((t) => t.title)).size, 104);
   for (const t of templates) {
     const d = pageSchema.parse(design(t));
     assert(!d.layers.some((l) => design(t).layers.some((m) => m.id === l.id)));

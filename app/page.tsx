@@ -528,14 +528,22 @@ function NewBook({ close, start }: NewProps) {
             </button>
           ))}
         </div>
-        <label className="tick">
-          <input
-            type="checkbox"
-            checked={connected}
-            onChange={(e) => link(e.target.checked)}
-          />{" "}
-          Connect pages with a continuous line
-        </label>
+        <div className="row">
+          <button
+            type="button"
+            aria-pressed={connected}
+            onClick={() => link(true)}
+          >
+            Connected 8-Page Line
+          </button>
+          <button
+            type="button"
+            aria-pressed={!connected}
+            onClick={() => link(false)}
+          >
+            Free Book (no line)
+          </button>
+        </div>
         <p className="muted">
           {index < 0
             ? "Start with an illustrated cover and seven empty pages."

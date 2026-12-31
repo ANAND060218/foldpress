@@ -2,15 +2,72 @@ import { profile, sheet, type Book, type Paper } from "./book";
 import { pageSVG } from "./art";
 import { download } from "./storage";
 import { screen, type Finish } from "./ink";
+const faceCache = new Map<string, Promise<string>>();
+async function embedFaces(b: Book, i: number) {
+  const names = new Set(
+    b.pages[i].layers
+      .filter((l) => !l.hidden && (l.kind === "text" || l.kind === "bubble"))
+      .map((l) => l.font),
+  );
+  if (!names.size) return "";
+  const faces: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+    for (const rule of Array.from(sheet.cssRules)) {
+      if (!(rule instanceof CSSFontFaceRule)) continue;
+      const font = rule.style.fontFamily.replace(/["']/g, "");
+      if (!Array.from(names).some((n) => n === font)) continue;
+      const src = rule.style
+        .getPropertyValue("src")
+        .match(/url\(["']?([^"')]+)/)?.[1];
+      if (!src) continue;
+      const url = new URL(src, sheet.href || location.href);
+      if (url.origin !== location.origin || !url.pathname.endsWith(".woff2"))
+        continue;
+      if (!faceCache.has(url.href))
+        faceCache.set(
+          url.href,
+          fetch(url)
+            .then((r) => r.blob())
+            .then(
+              (blob) =>
+                new Promise<string>((resolve, reject) => {
+                  const reader = new FileReader();
+                  reader.onload = () => resolve(String(reader.result));
+                  reader.onerror = reject;
+                  reader.readAsDataURL(blob);
+                }),
+            ),
+        );
+      const data = await faceCache.get(url.href);
+      faces.push(
+        "@font-face{font-family:'" +
+          font +
+          "';font-weight:" +
+          rule.style.fontWeight +
+          ";src:url(" +
+          data +
+          ")}",
+      );
+    }
+  }
+  await Promise.all(
+    Array.from(names, (face) => document.fonts.load('24px "' + face + '"')),
+  );
+  return faces.length ? "<style>" + faces.join("") + "</style>" : "";
+}
 export async function raster(
   b: Book,
   i: number,
   scale = 2,
   finish: Finish = "color",
 ) {
+  const faces = await embedFaces(b, i);
   const img = new Image(),
     url = URL.createObjectURL(
-      new Blob([pageSVG(b, i)], { type: "image/svg+xml" }),
+      new Blob([pageSVG(b, i).replace(">", () => ">" + faces)], {
+        type: "image/svg+xml",
+      }),
     );
   try {
     img.src = url;

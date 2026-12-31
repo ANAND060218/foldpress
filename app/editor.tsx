@@ -44,6 +44,9 @@ import {
   bookSchema,
   covers,
   motifs,
+  stamps,
+  styles,
+  typefaces,
   themes,
   cloneBook,
   uuid,
@@ -56,6 +59,7 @@ import { go, importPhoto, download } from "@/lib/storage";
 import { createRoom, type User } from "@/lib/cloud";
 import { Art, Dialog, PrintDialog, err } from "./ui";
 import { templates, design, applyTemplate } from "@/lib/templates";
+import { LayerControls } from "./layerControls";
 import { Script } from "./script";
 const tools = [
   ["Layout", LayoutTemplate],
@@ -117,6 +121,16 @@ export function Editor({
     base: Page;
     active?: Page;
   }>(null);
+  const [query, search] = useState(""),
+    [pack, category] = useState("");
+  const available = templates.filter(
+    (t) =>
+      (!pack || pack === t.family) &&
+      [t.title, t.family, t.text]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.toLowerCase().trim()),
+  );
   const [drawer, expand] = useState(false);
   const show = (name: string) => {
     tab(name);
@@ -835,20 +849,7 @@ export function Editor({
               <strong style={{ width: "100%", marginTop: 18 }}>
                 Stamps &amp; scenes
               </strong>
-              {(
-                [
-                  "speed",
-                  "sun",
-                  "cloud",
-                  "spark",
-                  "postmark",
-                  "mountains",
-                  "city",
-                  "waves",
-                  "rain",
-                  "trees",
-                ] as const
-              ).map((stamp) => (
+              {stamps.map((stamp) => (
                 <button
                   key={stamp}
                   onClick={() =>
@@ -864,6 +865,15 @@ export function Editor({
                     )
                   }
                 >
+                  <svg
+                    viewBox="0 0 100 100"
+                    aria-hidden="true"
+                    dangerouslySetInnerHTML={{
+                      __html: drawLayer(
+                        layer("star", { stamp, x: 0, y: 0, w: 100, h: 100 }),
+                      ),
+                    }}
+                  />
                   {stamp}
                 </button>
               ))}
@@ -882,13 +892,25 @@ export function Editor({
                     const file = e.target.files?.[0];
                     if (file)
                       try {
-                        add(
-                          layer("photo", {
-                            x: 42,
-                            y: 63,
-                            ...(await importPhoto(file)),
-                          }),
+                        const slot = p.layers.find(
+                          (l) => l.kind === "photo" && !l.src && !l.locked,
                         );
+                        if (slot) {
+                          const { src } = await importPhoto(file);
+                          patch({
+                            layers: p.layers.map((l) =>
+                              l === slot ? { ...l, src } : l,
+                            ),
+                          });
+                          pick(slot.id);
+                        } else
+                          add(
+                            layer("photo", {
+                              x: 42,
+                              y: 63,
+                              ...(await importPhoto(file)),
+                            }),
+                          );
                       } catch (e) {
                         notify(err(e));
                       }
@@ -905,7 +927,12 @@ export function Editor({
                   Keep connected line visible on top
                 </label>
               )}
-              <p>JPEG, PNG or WebP. Photos are resized in your browser.</p>
+              <p>
+                {p.layers.some((l) => l.kind === "photo" && !l.src)
+                  ? "Fills the next empty frame. "
+                  : ""}
+                JPEG, PNG or WebP. Photos are resized in your browser.
+              </p>
             </>
           )}
           {panel === "Layers" && (
@@ -953,11 +980,9 @@ export function Editor({
                                   })
                                 }
                               >
-                                {["speech", "thought", "shout", "box"].map(
-                                  (k) => (
-                                    <option key={k}>{k}</option>
-                                  ),
-                                )}
+                                {styles.map((k) => (
+                                  <option key={k}>{k}</option>
+                                ))}
                               </select>
                             </label>
                           )}
@@ -976,12 +1001,7 @@ export function Editor({
                                 edit({ font: e.target.value as Layer["font"] })
                               }
                             >
-                              {[
-                                "serif",
-                                "sans-serif",
-                                "cursive",
-                                "monospace",
-                              ].map((v) => (
+                              {typefaces.map((v) => (
                                 <option key={v}>{v}</option>
                               ))}
                             </select>
@@ -994,6 +1014,14 @@ export function Editor({
                           </button>
                         </>
                       )}
+                      <LayerControls
+                        key={s.id}
+                        layer={s}
+                        layers={p.layers}
+                        edit={edit}
+                        replace={(layers) => patch({ layers })}
+                        notify={notify}
+                      />
                       {s.kind !== "photo" && (
                         <label className="row spread">
                           Colour
@@ -1101,11 +1129,32 @@ export function Editor({
             credit, narration, paper and connecting line stay. Check narration
             after switching. Undo restores the original page.
           </p>
-          {[...new Set(templates.map((t) => t.family))].map((f) => (
+          <input
+            aria-label="Find a template"
+            type="search"
+            value={query}
+            placeholder="Find a layout or theme"
+            onChange={(e) => search(e.target.value)}
+          />
+          <select
+            aria-label="Template pack"
+            value={pack}
+            onChange={(e) => category(e.target.value)}
+          >
+            <option value="">All packs</option>
+            {Array.from(new Set(templates.map((t) => t.family))).map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </select>
+          <p>
+            {available.length} layouts · Select a photo frame in Layers to fill
+            it.
+          </p>
+          {[...new Set(available.map((t) => t.family))].map((f) => (
             <section key={f}>
               <h3>{f}</h3>
               <div className="layoutChoices" style={{ margin: "10px 0 24px" }}>
-                {templates
+                {available
                   .filter((t) => t.family === f)
                   .map((t) => {
                     const d = design(t);

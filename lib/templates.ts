@@ -1,5 +1,7 @@
 import { empty, layer, type Page } from "./book";
+import { cards, compose } from "./layouts";
 type Design = {
+  plan?: string;
   family: string;
   title: string;
   layout: number;
@@ -409,6 +411,16 @@ export const templates: Design[] = [
     style: "thought",
   },
 ];
+templates.push(
+  ...cards.map(([family, title, plan]) => ({
+    family,
+    title,
+    plan,
+    layout: 8,
+    art: 8,
+    text: "",
+  })),
+);
 export function applyTemplate(page: Page, recipe: Page): Page {
   return {
     ...recipe,
@@ -420,6 +432,7 @@ export function applyTemplate(page: Page, recipe: Page): Page {
   };
 }
 export function design(t: Design): Page {
+  if (t.plan) return { ...empty(), layers: compose(t.plan) };
   return {
     ...empty(),
     layout: t.layout,
