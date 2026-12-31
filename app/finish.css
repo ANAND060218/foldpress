@@ -1,0 +1,306 @@
+audio {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 10px 0;
+}
+.call {
+  position: sticky;
+  top: 0;
+  justify-content: center;
+  width: 100%;
+  background: #d3e5dc;
+  padding: 4px 10px;
+  z-index: 10;
+  min-height: 44px;
+}
+.call button {
+  min-height: 32px;
+  background: var(--paper);
+  font-size: 13px;
+  padding: 5px 12px;
+}
+.call small {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.call + .editor {
+  height: calc(100dvh - 44px);
+  min-height: 0;
+}
+.voiceRec {
+  margin: 14px 0;
+}
+.voiceReader {
+  max-width: 92vw;
+  background: #fff8e6;
+  border-radius: 12px;
+  padding: 3px 14px;
+  justify-content: center;
+}
+.voiceReader audio {
+  width: min(290px, 75vw);
+}
+.discussion .thread {
+  flex-direction: column-reverse;
+}
+.discussion .thread:empty {
+  display: none;
+}
+.sticky {
+  z-index: 6;
+}
+.inspect h3 {
+  font-size: 21px;
+}
+.inspect .wide {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px) {
+  .call {
+    gap: 3px;
+  }
+  .call small {
+    max-width: 32%;
+  }
+  .editor .sync.primary {
+    font-size: 12px;
+  }
+  .editor .actions button {
+    font-size: 12px;
+  }
+  .roomGrid h1 {
+    font-size: 40px;
+  }
+  .roomGrid h3 {
+    font-size: 24px;
+  }
+  .strip button {
+    min-height: 52px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage.Unfold .sheet {
+    perspective: 1000px;
+    animation: none;
+    transform-style: preserve-3d;
+  }
+  .stage.Unfold .sheet button {
+    transform-origin: 50% 100%;
+    animation: fold-top 0.95s cubic-bezier(0.16, 0.7, 0.3, 1) both;
+  }
+  .stage.Unfold .sheet button:nth-child(-n + 4) {
+    transform: none;
+  }
+  .stage.Unfold .sheet button:nth-child(-n + 4) .art {
+    transform: rotate(180deg);
+  }
+  .stage.Unfold .sheet button:nth-child(n + 5) {
+    transform-origin: 50% 0;
+    animation-name: fold-bottom;
+  }
+  .stage.Unfold
+    .sheet
+    button:is(:first-child, :nth-child(4), :nth-child(5), :nth-child(8)) {
+    animation-delay: 0.09s;
+  }
+  @keyframes fold-top {
+    0% {
+      transform: rotateX(-96deg);
+      filter: brightness(0.55);
+    }
+    60% {
+      transform: rotateX(9deg);
+    }
+    100% {
+      transform: rotateX(0);
+      filter: brightness(1);
+    }
+  }
+  @keyframes fold-bottom {
+    0% {
+      transform: rotateX(91deg);
+      filter: brightness(0.7);
+    }
+    60% {
+      transform: rotateX(-6deg);
+    }
+    100% {
+      transform: rotateX(0);
+      filter: brightness(1);
+    }
+  }
+}
+
+.reader:has(.Unfold) .readerControls {
+  position: static;
+  margin: 10px 0 20px;
+}
+.stage.Unfold {
+  overflow: hidden;
+  padding-top: 6px;
+}
+.foldField {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  perspective: 1400px;
+  padding: 8px 0 18px;
+}
+.stage.Unfold .sheet.crease {
+  position: relative;
+  display: block;
+  aspect-ratio: 840/594;
+  width: min(91vw, max(310px, calc((100dvh - 375px) * 1.41)), 960px);
+  margin: 0;
+  perspective: none;
+  animation: none;
+  box-shadow: none;
+  transform-style: preserve-3d;
+}
+.stage.Unfold .sheet.crease button:nth-child(n) {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 25%;
+  height: 50%;
+  display: block;
+  animation: none;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+  box-shadow:
+    inset 0 0 0 1px #173a3224,
+    0 6px 14px #17252622;
+  transition: none;
+  overflow: hidden;
+}
+.stage.Unfold .sheet.crease button:nth-child(-n + 4) .art {
+  transform: rotate(180deg);
+}
+.slit {
+  pointer-events: none;
+  position: absolute;
+  left: 25%;
+  width: 50%;
+  top: 50%;
+  border-top: 2px dashed #142d33aa;
+  transform: translateZ(1px);
+}
+.slit:before,
+.slit:after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  top: -5px;
+  left: -4px;
+  background: #142d33;
+  border-radius: 50%;
+}
+.slit:after {
+  left: auto;
+  right: -4px;
+}
+.foldDesk {
+  width: min(92vw, 490px);
+  background: #fffaf0;
+  border: 1px solid #20373420;
+  border-radius: 20px;
+  padding: 12px 16px;
+  box-shadow: 0 8px 25px #15231f0d;
+}
+.foldDesk p {
+  font-size: 14px;
+  text-align: center;
+  margin: 8px 0 0;
+  line-height: 1.35;
+}
+.foldDesk .row {
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.foldDesk input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  accent-color: #d84527;
+}
+.foldDesk button {
+  padding: 7px 10px;
+  min-height: 32px;
+  border: 0;
+  background: transparent;
+}
+.foldDesk button[aria-pressed="true"],
+.foldDesk .row button {
+  background: #173637;
+  color: #fff9ef;
+}
+.foldDesk output {
+  min-width: 42px;
+  text-align: right;
+}
+.foldSteps {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 7px;
+}
+.foldSteps button {
+  font-size: 13px;
+  padding: 6px 7px;
+}
+.reader .voiceChoice {
+  padding: 4px 10px;
+  max-width: 90vw;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.voiceChoice select {
+  font-size: 13px;
+  margin: 0;
+  width: min(50vw, 220px);
+  padding: 6px;
+}
+.reader:has(.voiceChoice) .readerControls {
+  bottom: 4px;
+  margin-bottom: 5px;
+}
+
+.inkNote {
+  margin: 12px 0;
+  font-size: 14px;
+}
+.inkChart {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+}
+.inkChart div {
+  display: grid;
+  grid-template-columns: 18px 1fr 40px;
+  align-items: center;
+  font-size: 12px;
+}
+.inkChart span {
+  height: 7px;
+  border-radius: 4px;
+}
+
+.assistDesk {
+  border-top: 1px solid #20373726;
+  margin: 16px 0;
+  padding-top: 14px;
+}
+.assistDesk p {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.assistDesk textarea {
+  background: #fff8db;
+}

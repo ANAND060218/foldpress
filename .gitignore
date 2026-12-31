@@ -29,4 +29,10 @@ Thumbs.db
 npm-debug.log*
 .vscode/
 .idea/
+*.tsbuildinfo
+next-env.d.ts
 tmp/
+/cache/
+
+.secrets/
+/amplify.local.json
