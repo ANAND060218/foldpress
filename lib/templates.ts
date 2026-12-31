@@ -428,6 +428,7 @@ export function applyTemplate(page: Page, recipe: Page): Page {
     bend: page.bend,
     paper: page.paper,
     voice: page.voice,
+    thread: page.thread,
     lineOnTop: page.lineOnTop,
   };
 }

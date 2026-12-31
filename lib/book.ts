@@ -272,6 +272,11 @@ export const pageSchema = z
     font: z.enum(["serif", "sans-serif", "cursive", "monospace"]),
     paper: color.optional(),
     voice: audioData.optional(),
+    thread: z
+      .array(z.tuple([z.number().min(0).max(420), z.number().min(0).max(594)]))
+      .min(1)
+      .max(2600)
+      .optional(),
     lineOnTop: z.boolean().optional(),
   })
   .strict();
@@ -283,6 +288,7 @@ export const metaSchema = z
     author: z.string().max(36),
     theme: z.number().int().min(0).max(5),
     cover: z.number().int().min(0).max(5),
+    relay: z.enum(["pass", "blind"]).optional(),
     connected: z.boolean(),
   })
   .strict();

@@ -93,6 +93,36 @@ export async function read(id: string) {
   );
   return bookSchema.parse(row.book);
 }
+export async function board(id: string, blind: boolean) {
+  const rows = await pagesFor(id);
+  if (!blind) return { rows, delay: 0 };
+  const files = (await checked(
+    client().from("blind_frames").select("*").eq("room", id),
+  )) as { pos: number; artist: string; content: Page }[];
+  for (const f of files) {
+    const row = rows[f.pos];
+    if (row?.artist === f.artist) row.content = f.content;
+  }
+  const delay = rows.every((row) => row.approved)
+    ? Number(await checked(client().rpc("reveal_delay", { issue: id })))
+    : 0;
+  return { rows, delay };
+}
+export async function saveBlind(id: string, row: Leaf, content: Page) {
+  if (new Blob([JSON.stringify(content)]).size > 700000)
+    throw Error("Reduce your photo size to fit the room.");
+  const revision = Number(
+    await checked(
+      client().rpc("save_blind", {
+        issue: id,
+        slot: row.pos,
+        expected: row.revision,
+        artwork: content,
+      }),
+    ),
+  );
+  return { ...row, revision, content, approved: false };
+}
 export const pagesFor = async (id: string) =>
   (await checked(
     client().from("leaves").select("*").eq("room", id).order("pos"),

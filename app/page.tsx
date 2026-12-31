@@ -315,7 +315,24 @@ export default function App() {
         </footer>
       )}
       {creating && (
-        <NewBook close={() => create(false)} start={start} show={show} />
+        <NewBook
+          blind={async (title, author) => {
+            if (!user) {
+              sign(true);
+              return;
+            }
+            const book = createBook(title || "Blind relay", author);
+            book.relay = "blind";
+            book.pages[0].layout = 4;
+            const id = await cloud.createRoom(book);
+            create(false);
+            go("room/" + id);
+          }}
+          logged={!!user}
+          close={() => create(false)}
+          start={start}
+          show={show}
+        />
       )}
       {auth && (
         <Account
@@ -467,11 +484,22 @@ function Home({ create }: { create: () => void }) {
   );
 }
 type NewProps = {
+  blind: (title: string, author: string) => Promise<void>;
+  logged: boolean;
   close: () => void;
   start: (b: Book) => void;
   show: (s: string) => void;
 };
-function NewBook({ close, start }: NewProps) {
+function NewBook({ close, start, blind, logged }: NewProps) {
+  const [joining, wait] = useState(false),
+    [problem, fail] = useState("");
+  const names = (form: HTMLFormElement) => {
+    const data = new FormData(form);
+    return [
+      String(data.get("title")).trim(),
+      String(data.get("author")).trim(),
+    ];
+  };
   const [index, set] = useState(-1),
     [comic, setComic] = useState(false),
     [connected, link] = useState(true);
@@ -514,6 +542,46 @@ function NewBook({ close, start }: NewProps) {
           Creator or collective
           <input name="author" maxLength={36} placeholder="Your pen name" />
         </label>
+        <details className="relays" open>
+          <summary>Make a relay</summary>
+          <div className="row">
+            <button
+              type="button"
+              onClick={(e) => {
+                const [title, author] = names(e.currentTarget.form!);
+                const b = createBook(title || "Pass the Line", author);
+                b.pages[0].layout = 4;
+                b.relay = "pass";
+                start(b);
+              }}
+            >
+              Pass the Line
+            </button>
+            <button
+              type="button"
+              disabled={joining}
+              onClick={async (e) => {
+                const [title, author] = names(e.currentTarget.form!);
+                wait(true);
+                try {
+                  await blind(title, author);
+                } catch (e) {
+                  fail(err(e));
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              Blind Relay
+            </button>
+          </div>
+          <p>
+            Pass one device or invite artists to a blind room.{" "}
+            {logged ? "" : "Sign in for Blind Relay. "}Both start blank. Other
+            artists see your page after all eight approvals.
+          </p>
+          {problem && <p role="alert">{problem}</p>}
+        </details>
         <label>Starting point</label>
         <div className="starts">
           {["Blank", ...covers.slice(0, 5)].map((name, i) => (

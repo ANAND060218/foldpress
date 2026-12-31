@@ -1,4 +1,5 @@
 import {
+  anchors,
   themes,
   line,
   layouts,
@@ -850,12 +851,27 @@ export function drawLayer(l: Layer) {
 export function typeY(p: Page) {
   return [452, 425, 366, 408, 410, 430, 432, 157, 444][p.layout];
 }
+export function relayPath(n: number, points: [number, number][]) {
+  const [a, b] = anchors(n);
+  const first = points[0],
+    last = points[points.length - 1],
+    distance = (x: number[], y: number[]) =>
+      Math.hypot(x[0] - y[0], x[1] - y[1]);
+  const ordered =
+    distance(first, a) + distance(last, b) >
+    distance(last, a) + distance(first, b)
+      ? points.slice().reverse()
+      : points;
+  return "M" + [a, ...ordered, b].map((pair) => pair.join(" ")).join("L");
+}
 export function connection(b: Book, index: number) {
   if (!b.connected) return "";
   const p = b.pages[index],
     c = themes[b.theme];
   return stroke(
-    line(index + 1, p.bend, p.layout === 1 ? p.art : -1),
+    p.thread
+      ? relayPath(index + 1, p.thread)
+      : line(index + 1, p.bend, p.layout === 1 ? p.art : -1),
     b.theme === 0 ? "#ed4024" : c[2],
     7,
   );

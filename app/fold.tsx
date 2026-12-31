@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { type Book, sheet } from "@/lib/book";
 import { Art } from "./ui";
-import { Play, Pause } from "lucide-react";
+import { Play, Pause, Scissors } from "lucide-react";
 import { foldFaces } from "@/lib/fold";
 
 export function Fold({
@@ -12,6 +12,7 @@ export function Fold({
   book: Book;
   choose: (i: number) => void;
 }) {
+  const [step, guide] = useState(-1);
   const [t, set] = useState(0),
     [moving, auto] = useState(false);
   const [width, resize] = useState(160),
@@ -51,14 +52,73 @@ export function Fold({
               <Art book={book} i={n - 1} />
             </button>
           ))}
-          {!t && <div className="slit" />}
+          {!t &&
+            step === 1 &&
+            [25, 50, 75].map((x) => (
+              <i
+                key={x}
+                style={{
+                  position: "absolute",
+                  pointerEvents: "none",
+                  top: 0,
+                  height: "100%",
+                  left: x + "%",
+                  borderLeft: "3px dashed #b7321d",
+                }}
+              />
+            ))}
+          {!t && step !== 1 && (
+            <div className="slit">
+              <Scissors
+                aria-label="Cut starts here"
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  top: -15,
+                  width: 30,
+                  height: 30,
+                  background: "white",
+                  borderRadius: 18,
+                  color: "#b8321a",
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
       <div className="foldDesk">
+        <div className="foldSteps">
+          {["1 Length", "2 Quarters", "3 Cut", "4 Close"].map((title, i) => (
+            <button
+              key={i}
+              aria-pressed={step === i}
+              onClick={() => {
+                guide(i);
+                auto(i === 3);
+                set(i === 0 ? 35 : 0);
+              }}
+            >
+              {title}
+            </button>
+          ))}
+        </div>
+        {step !== -1 && (
+          <p role="status">
+            {
+              [
+                "Fold the long edges together, press the crease, then open flat.",
+                "Bring the short edges together. Fold each short edge back to the middle. Reopen.",
+                "Cut on the dashed line between the two middle ticks only. Leave the outside columns intact.",
+                "Fold lengthwise, print outside. Pinch the ends into a cross. Wrap the leaves around to the cover.",
+              ][step]
+            }
+          </p>
+        )}
         <div className="row">
           <button
             aria-label={moving ? "Pause folding" : "Play folding"}
             onClick={() => {
+              guide(-1);
               if (t === 100) set(0);
               auto(!moving);
             }}
@@ -74,6 +134,7 @@ export function Fold({
             value={Math.round(t)}
             onChange={(e) => {
               auto(false);
+              guide(-1);
               set(+e.target.value);
             }}
           />
@@ -86,6 +147,7 @@ export function Fold({
               aria-pressed={Math.abs(t - [0, 35, 70, 100][i]) < 0.1}
               onClick={() => {
                 auto(false);
+                guide(-1);
                 set([0, 35, 70, 100][i]);
               }}
             >
@@ -93,7 +155,7 @@ export function Fold({
             </button>
           ))}
         </div>
-        <p aria-live="polite">
+        <p hidden={step !== -1} aria-live="polite">
           {t === 0
             ? "Tap any page to read it upright."
             : t < 35

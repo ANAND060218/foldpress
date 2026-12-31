@@ -11,7 +11,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import * as api from "@/lib/cloud";
-import { cloneBook, type Book } from "@/lib/book";
+import { anchors, cloneBook, type Book } from "@/lib/book";
 import { go } from "@/lib/storage";
 import { Call, Recorder, AudioNote } from "./audio";
 import { Editor } from "./editor";
@@ -27,6 +27,23 @@ export function RoomView({
   local: (b: Book) => void;
   notify: (s: string) => void;
 }) {
+  const [remaining, seconds] = useState(0),
+    [clock, startClock] = useState(0);
+  const fast = useRef(false);
+  useEffect(() => {
+    if (!clock) {
+      seconds(0);
+      return;
+    }
+    const tick = () =>
+      seconds(Math.max(0, Math.ceil((clock - Date.now()) / 1000)));
+    tick();
+    const handle = setInterval(() => {
+      tick();
+      if (Date.now() >= clock) clearInterval(handle);
+    }, 100);
+    return () => clearInterval(handle);
+  }, [clock]);
   const [voice, clip] = useState("");
   const [proposal, review] = useState<{
     pos: number;
@@ -58,10 +75,19 @@ export function RoomView({
         api.editions(id),
       ]);
       const token = rs.map((v) => v.revision).join(".");
-      const rows = token !== rev.current ? await api.pagesFor(id) : null;
+      const blind = r.info.relay === "blind";
+      const result = token !== rev.current ? await api.board(id, blind) : null;
+      const rows = result?.rows;
       if (n !== seq.current) return;
       if (rows) {
         api.assemble(r, rows);
+        fast.current =
+          blind &&
+          rows.filter((row) => row.approved).length >= 6 &&
+          !rows.every((row) => row.approved);
+        const delay = result?.delay || 0;
+        seconds(Math.ceil(delay / 1000));
+        startClock(delay > 0 ? Date.now() + delay : 0);
         set(rows);
         rev.current = token;
       }
@@ -79,11 +105,20 @@ export function RoomView({
   }
   useEffect(() => {
     refresh();
-    const t = setInterval(() => {
-      if (!document.hidden) refresh();
-    }, 6500);
+    let live = true;
+    const poll = async () => {
+      if (!document.hidden) await refresh();
+      if (live) t = setTimeout(poll, fast.current ? 1200 : 6500);
+    };
+    let t = setTimeout(poll, 4000);
+    const wake = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener("visibilitychange", wake);
     return () => {
-      clearInterval(t);
+      live = false;
+      document.removeEventListener("visibilitychange", wake);
+      clearTimeout(t);
       seq.current++;
     };
   }, [id]);
@@ -114,6 +149,8 @@ export function RoomView({
     mine = row.artist === user.id;
   const base = location.origin + location.pathname + "#";
   const count = pages.filter((v) => v.approved).length;
+  const blind = b.relay === "blind",
+    veiled = blind && (count < 8 || remaining > 0);
   const discussion = (
     <div className="discussion">
       <h3>Issue room</h3>
@@ -257,9 +294,11 @@ export function RoomView({
           }}
           save={async (v) => {
             try {
-              const saved = await api.changePage(id, editing.row, {
-                content: v.pages[pos],
-              });
+              const saved = blind
+                ? await api.saveBlind(id, editing.row, v.pages[pos])
+                : await api.changePage(id, editing.row, {
+                    content: v.pages[pos],
+                  });
               seq.current++;
               rev.current = "";
               set((rows) =>
@@ -286,7 +325,7 @@ export function RoomView({
               <button aria-label="Refresh" onClick={refresh}>
                 <RefreshCw />
               </button>
-              <button onClick={() => show(true)}>
+              <button disabled={veiled} onClick={() => show(true)}>
                 <Printer />
                 Proof
               </button>
@@ -306,19 +345,34 @@ export function RoomView({
               <span className="eyebrow">
                 Collaboration · {count} / 8 approved
               </span>
-              <h1>Issue board</h1>
+              <h1>{blind ? "Blind Relay" : "Issue board"}</h1>
+              {blind && (
+                <p role="status">
+                  {remaining
+                    ? "Everyone is ready. Reveal in " + remaining + "…"
+                    : veiled
+                      ? "The dots mark where each path joins. Draw and save before approving. Other pages stay private until all eight approvals."
+                      : "All eight pages revealed together."}
+                </p>
+              )}
               <p>
                 Claim a page, edit it, then approve your work for public reading
                 and printing. Editing resets approval.
               </p>
-              <div className="issueTiles">
+              <div
+                className={"issueTiles" + (blind && !veiled ? " unveil" : "")}
+              >
                 {pages.map((v, i) => (
                   <button
                     aria-pressed={pos === i}
                     key={i}
                     onClick={() => focus(i)}
                   >
-                    <Art book={b} i={i} />
+                    {veiled && v.artist !== user.id ? (
+                      <HiddenPage i={i} />
+                    ) : (
+                      <Art book={b} i={i} />
+                    )}
                     <span>
                       {i + 1} ·{" "}
                       {v.approved
@@ -366,7 +420,9 @@ export function RoomView({
                       onClick={() => {
                         if (
                           confirm(
-                            "Release this page? Its artwork and narration stay for the next artist. Approval resets.",
+                            blind
+                              ? "Release your page? Your private copy returns when you reclaim it."
+                              : "Release this page? Its artwork and narration stay for the next artist. Approval resets.",
                           )
                         )
                           run(() => api.changePage(id, row, { artist: null }));
@@ -382,7 +438,7 @@ export function RoomView({
               {host && (
                 <div className="row host">
                   <button
-                    disabled={count !== 8 || busy}
+                    disabled={veiled || count !== 8 || busy}
                     className="primary"
                     onClick={() => {
                       if (
@@ -483,9 +539,15 @@ export function RoomView({
                     onClick={() =>
                       run(async () => {
                         const r = pages[proposal.pos];
-                        await api.changePage(id, r, {
-                          content: { ...r.content, bend: proposal.bend },
-                        });
+                        if (blind)
+                          await api.saveBlind(id, r, {
+                            ...r.content,
+                            bend: proposal.bend,
+                          });
+                        else
+                          await api.changePage(id, r, {
+                            content: { ...r.content, bend: proposal.bend },
+                          });
                         review(undefined);
                         notify("Suggestion applied. Review before approving.");
                       })
@@ -508,5 +570,34 @@ export function RoomView({
         </main>
       )}
     </>
+  );
+}
+
+function HiddenPage({ i }: { i: number }) {
+  return (
+    <svg
+      role="img"
+      aria-label={"Hidden page " + (i + 1)}
+      style={{ width: "100%", display: "block", background: "#193b3c" }}
+      viewBox="0 0 420 594"
+    >
+      <text x="210" y="275" fill="#fff3de" fontSize="74" textAnchor="middle">
+        0{i + 1}
+      </text>
+      <text x="210" y="343" fill="#b5dfcb" fontSize="32" textAnchor="middle">
+        Hidden
+      </text>
+      {anchors(i + 1).map(([x, y], j) => (
+        <circle
+          key={j}
+          cx={x}
+          cy={y}
+          r="25"
+          fill="#ff7244"
+          stroke="white"
+          strokeWidth="7"
+        />
+      ))}
+    </svg>
   );
 }

@@ -43,6 +43,7 @@ import {
   layouts,
   bookSchema,
   covers,
+  anchors,
   motifs,
   stamps,
   styles,
@@ -96,14 +97,14 @@ export function Editor({
 }: EditorProps) {
   const [book, set] = useState(initial),
     [pos, page] = useState(remote?.pos ?? 0),
-    [panel, tab] = useState("Layout"),
+    [panel, tab] = useState(initial.relay ? "Draw" : "Layout"),
     [guide, guides] = useState(false),
     [selected, pick] = useState(""),
     [modal, pop] = useState(""),
     [busy, wait] = useState(false),
     [sync, state] = useState(remote ? "Up to date" : "Saved locally"),
     [zoom, scale] = useState(1);
-  const [tool, brush] = useState("Ink"),
+  const [tool, brush] = useState(initial.relay ? "Thread" : "Ink"),
     [size, width] = useState(5),
     [color, hue] = useState("#152e35"),
     [draft, preview] = useState<Page>();
@@ -295,6 +296,28 @@ export function Editor({
     let layers = a.base.layers;
     if (panel === "Draw") {
       if (a.points.length < 2600) a.points.push([x, y]);
+      if (tool === "Thread" && book.connected) {
+        const thread = a.points.map(
+          ([x, y]) =>
+            [
+              Math.max(0, Math.min(420, x)),
+              Math.max(0, Math.min(594, y)),
+            ] as XY,
+        );
+        a.active = { ...p, thread };
+        const path = e.currentTarget.querySelector("[data-thread]");
+        if (path)
+          path.innerHTML = connection(
+            {
+              ...book,
+              pages: book.pages.map((page, j) =>
+                j === pos ? a.active! : page,
+              ),
+            },
+            pos,
+          );
+        return;
+      }
       const d = "M" + a.points.map((v) => v.join(" ")).join("L");
       const z =
         tool === "Marker" ? size * 2 : tool === "Pencil" ? size * 0.55 : size;
@@ -392,7 +415,16 @@ export function Editor({
     active.layers.map(drawLayer).join("") +
     "</g>" +
     (active.lineOnTop !== false
-      ? '<g pointer-events="none">' + connection(shown, pos) + "</g>"
+      ? '<g data-thread="" pointer-events="none">' +
+        connection(shown, pos) +
+        "</g>"
+      : "") +
+    (tool === "Thread" && panel === "Draw" && book.connected
+      ? '<g pointer-events="none" fill="#006754" stroke="white" stroke-width="3">' +
+        anchors(pos + 1)
+          .map(([x, y]) => '<circle cx="' + x + '" cy="' + y + '" r="11"/>')
+          .join("") +
+        "</g>"
       : "") +
     outline +
     "</svg>";
@@ -504,6 +536,25 @@ export function Editor({
           <ArrowLeft />
         </button>
         <strong>{book.title || "Untitled"}</strong>
+        {!remote && book.relay === "pass" && (
+          <button
+            className="primary"
+            onClick={async () => {
+              try {
+                await persist(book);
+                if (pos === 7) go("read/" + book.id);
+                else {
+                  load(pos + 1);
+                  show("Draw");
+                  brush("Thread");
+                  notify("Saved. Pass the device for page " + (pos + 2) + ".");
+                }
+              } catch {}
+            }}
+          >
+            {pos === 7 ? "Reveal book" : "Finish & pass"}
+          </button>
+        )}
         <div className="row">
           <button
             aria-label="Undo"
@@ -787,6 +838,14 @@ export function Editor({
           {panel === "Draw" && (
             <>
               <div className="row">
+                {book.connected && (
+                  <button
+                    aria-pressed={tool === "Thread"}
+                    onClick={() => brush("Thread")}
+                  >
+                    Thread
+                  </button>
+                )}
                 {["Ink", "Pencil", "Marker", "Eraser"].map((m) => (
                   <button
                     key={m}
@@ -797,6 +856,33 @@ export function Editor({
                   </button>
                 ))}
               </div>
+              {tool === "Thread" && book.connected && (
+                <>
+                  <p>
+                    Draw between the green marks. Both ends snap to the
+                    adjoining pages.
+                  </p>
+                  <label>
+                    Page credit
+                    <input
+                      maxLength={32}
+                      value={p.by}
+                      onChange={(e) => patch({ by: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Story line
+                    <textarea
+                      value={p.text}
+                      maxLength={500}
+                      onChange={(e) => patch({ text: e.target.value })}
+                    />
+                  </label>
+                  <button onClick={() => patch({ thread: undefined })}>
+                    Reset path
+                  </button>
+                </>
+              )}
               <label>
                 Thickness · {size}
                 <input
