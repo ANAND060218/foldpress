@@ -94,12 +94,13 @@ export function RoomView({
       await fn();
       await refresh();
     } catch (e) {
+      await refresh();
       notify(err(e));
     } finally {
       wait(false);
     }
   }
-  if (!room || !pages.length || failure)
+  if (!room || !pages.length || (failure && !editing))
     return (
       <main className="loading">
         {failure || "Opening the studio…"}
@@ -255,7 +256,23 @@ export function RoomView({
             },
           }}
           save={async (v) => {
-            await api.changePage(id, editing.row, { content: v.pages[pos] });
+            try {
+              const saved = await api.changePage(id, editing.row, {
+                content: v.pages[pos],
+              });
+              seq.current++;
+              rev.current = "";
+              set((rows) =>
+                rows.map((old) =>
+                  old.pos === saved.pos && old.revision <= saved.revision
+                    ? saved
+                    : old,
+                ),
+              );
+            } catch (error) {
+              await refresh();
+              throw error;
+            }
           }}
         />
       ) : (
@@ -348,7 +365,9 @@ export function RoomView({
                     <button
                       onClick={() => {
                         if (
-                          confirm("Give up this page and clear its contents?")
+                          confirm(
+                            "Release this page? Its artwork and narration stay for the next artist. Approval resets.",
+                          )
                         )
                           run(() => api.changePage(id, row, { artist: null }));
                       }}

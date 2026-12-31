@@ -51,11 +51,11 @@ import {
   type Page,
   type Layer,
 } from "@/lib/book";
-import { pageSVG, drawLayer, issues } from "@/lib/art";
+import { pageSVG, connection, drawLayer, issues } from "@/lib/art";
 import { go, importPhoto, download } from "@/lib/storage";
 import { createRoom, type User } from "@/lib/cloud";
 import { Art, Dialog, PrintDialog, err } from "./ui";
-import { templates, design } from "@/lib/templates";
+import { templates, design, applyTemplate } from "@/lib/templates";
 import { Script } from "./script";
 const tools = [
   ["Layout", LayoutTemplate],
@@ -377,6 +377,9 @@ export function Editor({
     '<g data-live="">' +
     active.layers.map(drawLayer).join("") +
     "</g>" +
+    (active.lineOnTop !== false
+      ? '<g pointer-events="none">' + connection(shown, pos) + "</g>"
+      : "") +
     outline +
     "</svg>";
   const warnings = issues(shown);
@@ -892,6 +895,16 @@ export function Editor({
                   }}
                 />
               </label>
+              {book.connected && (
+                <label className="tick">
+                  <input
+                    type="checkbox"
+                    checked={p.lineOnTop !== false}
+                    onChange={(e) => patch({ lineOnTop: e.target.checked })}
+                  />
+                  Keep connected line visible on top
+                </label>
+              )}
               <p>JPEG, PNG or WebP. Photos are resized in your browser.</p>
             </>
           )}
@@ -1085,8 +1098,8 @@ export function Editor({
         <Dialog title="Page templates" close={() => pop("")}>
           <p>
             Replaces this page’s illustration, caption and art layers. Your
-            credit and the connecting line stay. Undo restores the original
-            page.
+            credit, narration, paper and connecting line stay. Check narration
+            after switching. Undo restores the original page.
           </p>
           {[...new Set(templates.map((t) => t.family))].map((f) => (
             <section key={f}>
@@ -1100,13 +1113,7 @@ export function Editor({
                       <button
                         key={t.title}
                         onClick={() => {
-                          patch({
-                            ...d,
-                            by: p.by,
-                            bend: p.bend,
-                            voice: undefined,
-                            paper: undefined,
-                          });
+                          patch(applyTemplate(p, d));
                           pop("");
                           pick("");
                           expand(false);

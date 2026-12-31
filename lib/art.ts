@@ -615,6 +615,16 @@ export function drawLayer(l: Layer) {
 export function typeY(p: Page) {
   return [452, 425, 366, 408, 410, 430, 432, 157, 444][p.layout];
 }
+export function connection(b: Book, index: number) {
+  if (!b.connected) return "";
+  const p = b.pages[index],
+    c = themes[b.theme];
+  return stroke(
+    line(index + 1, p.bend, p.layout === 1 ? p.art : -1),
+    b.theme === 0 ? "#ed4024" : c[2],
+    7,
+  );
+}
 export function pageSVG(
   b: Book,
   index: number,
@@ -662,12 +672,7 @@ export function pageSVG(
               )
             : "") +
       art;
-  if (b.connected)
-    content += stroke(
-      line(index + 1, p.bend, p.layout === 1 ? p.art : -1),
-      b.theme === 0 ? "#ed4024" : c[2],
-      7,
-    );
+  if (p.lineOnTop === false) content += connection(b, index);
   if (!a)
     content += wrap(p.text, 346, p.size, p.font)
       .map((v, j) =>
@@ -689,6 +694,7 @@ export function pageSVG(
     content +=
       box(33, 532, Math.min(354, by.length * 8.8 + 22), 28, a ? c[0] : "none") +
       text(43, 551, by.toUpperCase(), k, 13, "monospace", 700, "start", 0.5);
+  if (!skipInk && p.lineOnTop !== false) content += connection(b, index);
   if (guide)
     content += box(
       34,

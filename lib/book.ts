@@ -216,6 +216,7 @@ export const pageSchema = z
     font: z.enum(["serif", "sans-serif", "cursive", "monospace"]),
     paper: color.optional(),
     voice: audioData.optional(),
+    lineOnTop: z.boolean().optional(),
   })
   .strict();
 export type Page = z.infer<typeof pageSchema>;

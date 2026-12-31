@@ -1,0 +1,257 @@
+dialog:has(.fp-comic .fc-main) {
+  width: min(95vw, 955px);
+  max-height: 94dvh;
+}
+.fc-entry {
+  width: 100%;
+  margin-top: 10px;
+}
+.fp-comic {
+  margin-top: 16px;
+  color: #142e32;
+  text-align: left;
+  font-size: 14px;
+}
+.fp-comic .fc-main {
+  padding: 0;
+  border: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  min-width: 0;
+  gap: 22px;
+  margin: 0;
+}
+.fp-comic .fc-stage {
+  border-radius: 14px;
+  background:
+    radial-gradient(#889e912f 0.85px, transparent 1px) 0 0/11px 11px,
+    #dce9dd;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 22px 14px 14px;
+  gap: 14px;
+  min-width: 0;
+}
+.fc-picture {
+  width: min(100%, 292px);
+  background: #fff9e9;
+  border-radius: 3px;
+  box-shadow:
+    0 4px 6px #143f3420,
+    0 14px 20px #143f3424;
+  overflow: hidden;
+  aspect-ratio: 420/594;
+}
+.fc-picture > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.fc-controls,
+.fc-top,
+.fc-actions,
+.fc-top > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.fc-controls {
+  width: min(100%, 310px);
+}
+.fp-comic button,
+.fp-comic select {
+  padding: 7px 10px;
+  min-height: 38px;
+  font-size: 13px;
+}
+.fp-comic .fc-controls select {
+  width: auto;
+  max-width: 118px;
+  margin: 0;
+}
+.fc-controls b {
+  font: 600 13px monospace;
+  white-space: nowrap;
+}
+.fc-strip,
+.fc-styles,
+.fc-ranges,
+.fc-names {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  width: 100%;
+}
+.fc-strip button {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff9e9;
+  padding: 2px;
+  font: 600 11px/1.25 monospace;
+}
+.fc-strip button[aria-pressed="true"] {
+  color: white;
+  background: #c03f1c;
+  border-color: #c03f1c;
+}
+.fc-strip img {
+  width: 100%;
+  display: block;
+  border-radius: 4px;
+  margin: 0 0 3px;
+  aspect-ratio: 344/304;
+}
+.fc-info {
+  min-width: 0;
+}
+.fc-info label {
+  margin: 6px 0 2px;
+  font-size: 13px;
+}
+.fp-comic .fc-info input:not([type="range"]) {
+  padding: 9px 10px;
+  min-width: 0;
+  font-size: 15px;
+  margin: 4px 0;
+}
+.fc-names {
+  grid-template-columns: 1.3fr 1fr;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.fc-styles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 6px 0 14px;
+}
+.fc-styles button {
+  padding: 6px 1px;
+  font-size: clamp(11px, 1.2vw, 13px);
+}
+.fc-top {
+  color: #235952;
+}
+.fc-ranges {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 6px 0;
+}
+.fc-ranges input {
+  margin: 8px 0;
+  accent-color: #c94426;
+  display: block;
+}
+.fp-comic small {
+  display: block;
+  font-size: 13px;
+  color: #455f5b;
+  line-height: 1.45;
+}
+.fc-actions {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.fc-actions button {
+  min-height: 45px;
+  flex: 1 1 auto;
+  padding: 10px 8px;
+  font-size: 14px;
+}
+.fc-error {
+  color: #ae351b;
+}
+.fp-comic .fc-state {
+  position: absolute;
+  background: #fff8e5;
+  border: 1px solid #173a3a;
+  padding: 12px;
+  border-radius: 8px;
+  z-index: 1;
+  box-shadow: 0 3px 14px #142e3226;
+}
+.fc-pick {
+  text-align: center;
+  padding: 14px 8px 6px;
+}
+.fc-pick p {
+  max-width: 360px;
+  margin: 14px auto;
+}
+.fc-pick .primary {
+  margin: 6px auto 15px;
+  padding: 14px 25px;
+}
+.fc-prints {
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.fc-prints i {
+  width: 95px;
+  height: 113px;
+  border: 6px solid #fffdf3;
+  border-bottom-width: 20px;
+  box-shadow: 0 3px 12px #102e3238;
+  border-radius: 2px;
+  background:
+    linear-gradient(45deg, #1c5855 34%, transparent 34%),
+    linear-gradient(-45deg, #5a8976 37%, transparent 37%),
+    radial-gradient(circle at 32% 32%, #e95226 13%, #ffd98a 14%);
+  transform: rotate(-12deg);
+}
+.fc-prints i + i {
+  margin-left: -26px;
+  transform: rotate(1deg);
+  z-index: 1;
+  background:
+    radial-gradient(circle at 70% 27%, #fff7cd 11%, transparent 12%),
+    linear-gradient(140deg, transparent 56%, #18363c 56%),
+    linear-gradient(30deg, #f49550 45%, #8ebeb2 45%);
+}
+.fc-prints i:last-child {
+  transform: rotate(12deg);
+  z-index: 0;
+  background:
+    linear-gradient(-27deg, #d74c29 39%, transparent 39%),
+    radial-gradient(circle at 65% 31%, #ffb740 18%, #153638 19%);
+}
+@media (max-width: 730px) {
+  dialog:has(.fp-comic) .dialogBody {
+    padding: 16px 12px;
+  }
+  .fp-comic .fc-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .fc-picture {
+    width: min(100%, 200px);
+  }
+  .fp-comic .fc-stage {
+    padding: 14px 8px 9px;
+    gap: 9px;
+  }
+  .fp-comic button {
+    min-height: 40px;
+  }
+  .fc-strip {
+    gap: 3px;
+  }
+  .fc-styles button {
+    font-size: 12px;
+  }
+  .fc-ranges {
+    gap: 10px;
+  }
+  .fc-ranges label {
+    font-size: 12px;
+  }
+  .fp-comic .fc-info input:not([type="range"]) {
+    font-size: 16px;
+  }
+}

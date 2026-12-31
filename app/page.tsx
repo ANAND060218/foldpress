@@ -19,6 +19,7 @@ import {
   Compass,
   ArrowDown,
   BookMarked,
+  Images,
   Cloud,
 } from "lucide-react";
 import {
@@ -37,6 +38,9 @@ import { Reader } from "./reader";
 import { Editor } from "./editor";
 import { RoomView } from "./room";
 import { Dialog, Art, Brand, err } from "./ui";
+const PhotoComic = React.lazy(async () => ({
+  default: (await import("./photoComic")).PhotoComic,
+}));
 export default function App() {
   const [route, routeTo] = useState(""),
     [list, setList] = useState<Book[]>([]),
@@ -469,9 +473,21 @@ type NewProps = {
 };
 function NewBook({ close, start }: NewProps) {
   const [index, set] = useState(-1),
+    [comic, setComic] = useState(false),
     [connected, link] = useState(true);
+  if (comic)
+    return (
+      <Dialog title="Photo comic" close={close}>
+        <React.Suspense fallback={<p>Opening the photo studio…</p>}>
+          <PhotoComic start={start} />
+        </React.Suspense>
+      </Dialog>
+    );
   return (
     <Dialog title="Create a zine" close={close}>
+      <button className="fc-entry" onClick={() => setComic(true)}>
+        <Images /> Turn photos into a comic <ArrowRight />
+      </button>
       <form
         onSubmit={(e) => {
           e.preventDefault();

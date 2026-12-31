@@ -409,6 +409,16 @@ export const templates: Design[] = [
     style: "thought",
   },
 ];
+export function applyTemplate(page: Page, recipe: Page): Page {
+  return {
+    ...recipe,
+    by: page.by,
+    bend: page.bend,
+    paper: page.paper,
+    voice: page.voice,
+    lineOnTop: page.lineOnTop,
+  };
+}
 export function design(t: Design): Page {
   return {
     ...empty(),
