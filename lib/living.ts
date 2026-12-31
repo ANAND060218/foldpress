@@ -1,0 +1,274 @@
+import type { Book } from "./book";
+import { wrap } from "./art";
+import { raster } from "./export";
+import { download } from "./storage";
+export type ReelOptions = {
+  seconds: number;
+  audio: boolean;
+  transition: "slide" | "fade";
+  link: string;
+  subs: string[];
+};
+export function codec(sound: boolean) {
+  if (
+    typeof MediaRecorder === "undefined" ||
+    typeof HTMLCanvasElement === "undefined" ||
+    !HTMLCanvasElement.prototype.captureStream
+  )
+    return "";
+  return (
+    (sound
+      ? ["video/webm;codecs=vp8,opus", "video/mp4;codecs=avc1.42E01F,mp4a.40.2"]
+      : ["video/mp4;codecs=avc1.42E01F", "video/webm;codecs=vp8"]
+    ).find((v) => MediaRecorder.isTypeSupported(v)) || ""
+  );
+}
+export function timeline(seconds: number, clips: number[], subs: string[]) {
+  let total = 0;
+  const frames = clips.map((len, i) => {
+    const start = total;
+    total += Math.max(seconds, len + 0.55);
+    return { start, end: total, words: subs[i]?.trim() || "" };
+  });
+  const stamp = (v: number) =>
+    new Date(Math.round(v * 1000)).toISOString().slice(11, -1);
+  const track =
+    "WEBVTT\n\n" +
+    frames
+      .filter((f) => f.words)
+      .map(
+        (f) =>
+          stamp(f.start) +
+          " --> " +
+          stamp(f.end) +
+          "\n" +
+          f.words
+            .replace(/\s+/g, " ")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;"),
+      )
+      .join("\n\n") +
+    "\n";
+  return { frames, total, track };
+}
+export async function living(
+  book: Book,
+  opts: ReelOptions,
+  signal: AbortSignal,
+  report: (p: number) => void,
+) {
+  const clips = book.pages.map((p, i) =>
+    opts.audio
+      ? p.voice ||
+        (book.id === "home" && location.hash === "#read/home"
+          ? "/narration/home-" + (i + 1) + ".mp3"
+          : "")
+      : "",
+  );
+  const sound = clips.some(Boolean);
+  const mimeType = codec(sound);
+  if (!mimeType)
+    throw Error(
+      sound
+        ? "This browser cannot record narrated video. Deselect audio or use Chrome."
+        : "Video not supported in this browser. Use the reading PDF or Chrome.",
+    );
+  const ac = sound ? new AudioContext() : undefined;
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  canvas.height = 1280;
+  const g = canvas.getContext("2d")!,
+    stream = canvas.captureStream(24);
+  let timer = 0;
+  try {
+    if (ac) await ac.resume();
+    const audio = await Promise.all(
+      clips.map(async (src) =>
+        src && ac
+          ? ac.decodeAudioData(await (await fetch(src)).arrayBuffer())
+          : undefined,
+      ),
+    );
+    const { frames, total, track } = timeline(
+      opts.seconds,
+      audio.map((buf) => buf?.duration || 0),
+      opts.subs,
+    );
+    const images = [];
+    for (let i = 0; i < 8; i++) {
+      signal.throwIfAborted();
+      const p = book.pages[i],
+        full = await raster(book, i);
+      const plain =
+        p.text || p.layers.some((l) => l.kind === "bubble" || l.kind === "text")
+          ? await raster(
+              {
+                ...book,
+                pages: book.pages.map((page, j) =>
+                  j !== i
+                    ? page
+                    : {
+                        ...page,
+                        text: "",
+                        layers: page.layers.filter(
+                          (l) => l.kind !== "text" && l.kind !== "bubble",
+                        ),
+                      },
+                ),
+              },
+              i,
+            )
+          : full;
+      images.push({ full, plain });
+      report((i + 1) / 80);
+    }
+    const art = images;
+    let qr: HTMLImageElement | undefined;
+    if (opts.link) {
+      qr = new Image();
+      qr.src = await (
+        await import("qrcode")
+      ).toDataURL(opts.link, {
+        width: 448,
+        margin: 4,
+        errorCorrectionLevel: "M",
+      });
+      await qr.decode();
+    }
+    const dest = ac?.createMediaStreamDestination();
+    if (dest) stream.addTrack(dest.stream.getAudioTracks()[0]);
+    const rec = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: 4500000,
+    });
+    const chunks: Blob[] = [];
+    const end = new Promise<void>((ok, no) => {
+      rec.onstop = () => ok();
+      rec.onerror = () => no(Error("Video recording failed."));
+      rec.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
+    });
+    const duration = total + (qr ? 3 : 0);
+    const cap = (v: number) => Math.max(0, Math.min(1, v));
+    const words = frames.map((f) =>
+      wrap(f.words.replace(/\s+/g, " "), 640, 32, "sans-serif", true),
+    );
+    function drawPage(i: number, u: number) {
+      const zoom = 1 + 0.052 * u;
+      const width = 640 * zoom,
+        height = (width * 594) / 420;
+      const x = (720 - width) / 2 + (i % 2 ? -1 : 1) * (u - 0.5) * 22,
+        y = 106 - 26 * u;
+      g.drawImage(art[i].plain, x, y, width, height);
+      if (art[i].plain !== art[i].full) {
+        g.save();
+        const reveal = cap((u - 0.06) * 5);
+        g.globalAlpha *= reveal;
+        g.drawImage(art[i].full, x, y - (1 - reveal) * 14, width, height);
+        g.restore();
+      }
+    }
+    function paint(t: number) {
+      const i = frames.findIndex((f) => t < f.end);
+      g.fillStyle = "#132f32";
+      g.fillRect(0, 0, 720, 1280);
+      g.fillStyle = "#fff5d8";
+      g.font = "bold 24px monospace";
+      g.textAlign = "center";
+      g.fillText(
+        i < 0
+          ? "FOLDPRESS   /   READ THE BOOK"
+          : "FOLDPRESS   /   0" + (i + 1) + "   OF   08",
+        360,
+        61,
+      );
+      if (i < 0) {
+        if (qr) {
+          g.font = "bold 54px Georgia";
+          g.fillText(book.title, 360, 292, 640);
+          g.drawImage(qr, 136, 402, 448, 448);
+          g.font = "30px sans-serif";
+          g.fillText("Scan to read the full edition", 360, 964);
+        }
+        return;
+      }
+      const f = frames[i],
+        u = cap((t - f.start) / (f.end - f.start)),
+        ease = cap((t - f.start) / 0.32);
+      if (i && ease < 1) drawPage(i - 1, 1);
+      g.save();
+      if (opts.transition === "slide") g.translate((1 - ease) * 720, 0);
+      else g.globalAlpha = ease;
+      drawPage(i, u);
+      g.restore();
+      g.fillStyle = "#132f32";
+      g.fillRect(0, 1050, 720, 230);
+      g.fillStyle = "#fff5d8";
+      g.font = "bold 32px sans-serif";
+      const lines = words[i],
+        offset = Math.floor(u * Math.ceil(lines.length / 3)) * 3;
+      lines
+        .slice(offset, offset + 3)
+        .forEach((s, j) => g.fillText(s, 360, 1110 + j * 42, 644));
+      g.fillStyle = "#ff7544";
+      g.fillRect(0, 1268, (720 * t) / total, 12);
+    }
+    signal.throwIfAborted();
+    const stop = () => {
+      if (rec.state === "recording") rec.stop();
+    };
+    let interrupted = false;
+    const hidden = () => {
+      if (document.hidden) {
+        interrupted = true;
+        stop();
+      }
+    };
+    signal.addEventListener("abort", stop, { once: true });
+    document.addEventListener("visibilitychange", hidden);
+    try {
+      const now = () => (ac ? ac.currentTime : performance.now() / 1000);
+      rec.start(1000);
+      const start = now();
+      paint(0);
+      if (ac && dest)
+        audio.forEach((buf, i) => {
+          if (buf) {
+            const src = ac.createBufferSource();
+            src.buffer = buf;
+            src.connect(dest);
+            src.start(start + frames[i].start + 0.32);
+          }
+        });
+      timer = window.setInterval(() => {
+        const elapsed = now() - start;
+        if (elapsed >= duration) {
+          stop();
+          return;
+        }
+        paint(elapsed);
+        report(0.1 + (0.9 * elapsed) / duration);
+      }, 1000 / 24);
+      await end;
+    } finally {
+      signal.removeEventListener("abort", stop);
+      document.removeEventListener("visibilitychange", hidden);
+      stop();
+    }
+    signal.throwIfAborted();
+    if (interrupted || !chunks.length)
+      throw Error("Export interrupted. Keep the tab visible and retry.");
+    const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+    download(
+      new Blob(chunks, { type: "video/" + ext }),
+      "FoldPress-story." + ext,
+    );
+    return track;
+  } finally {
+    clearInterval(timer);
+    stream.getTracks().forEach((t) => t.stop());
+    await ac?.close();
+  }
+}

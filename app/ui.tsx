@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import { X, Download, Link2, ChevronRight } from "lucide-react";
+import { Living } from "./living";
 import { coverage, type Finish } from "@/lib/ink";
 import { samples, accessible, sheet, type Book, type Paper } from "@/lib/book";
 import { pageSVG, issues } from "@/lib/art";
@@ -133,6 +134,7 @@ export function PrintDialog({
 
   return (
     <Dialog close={close} title="Print & export">
+      <Living book={book} link={released ? publicURL : ""} />
       {proof.length === 8 ? (
         paper === "Story" ? (
           <img
