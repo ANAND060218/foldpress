@@ -57,7 +57,7 @@ import {
   type Layer,
 } from "@/lib/book";
 import { pageSVG, connection, drawLayer, issues } from "@/lib/art";
-import { go, importPhoto, download } from "@/lib/storage";
+import { go, importPhoto, download, setRoomLink } from "@/lib/storage";
 import { createRoom, type User } from "@/lib/cloud";
 import { Art, Dialog, PrintDialog, err } from "./ui";
 import { templates, design, applyTemplate } from "@/lib/templates";
@@ -410,7 +410,9 @@ export function Editor({
     wait(true);
     try {
       await persist(book);
-      go("room/" + (await createRoom(book)));
+      const roomId = await createRoom(book);
+      setRoomLink(book.id, roomId);
+      go("room/" + roomId);
     } catch (e) {
       notify(err(e));
     } finally {

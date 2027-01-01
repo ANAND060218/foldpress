@@ -9,12 +9,13 @@ import {
   Link2,
   Printer,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { History, BoardSettings, PublishOptions } from "./boardTools";
 import { defaultRelease } from "@/lib/shelf";
 import * as api from "@/lib/cloud";
 import { anchors, cloneBook, type Book } from "@/lib/book";
-import { go } from "@/lib/storage";
+import { go, clearRoomLink } from "@/lib/storage";
 import { Call, Recorder, AudioNote } from "./audio";
 import { Editor } from "./editor";
 import { Art, Dialog, LinkDialog, PrintDialog, err } from "./ui";
@@ -344,13 +345,38 @@ export function RoomView({
                 Proof
               </button>
               {host && (
-                <button
-                  className="primary"
-                  onClick={() => share("join/" + room.code)}
-                >
-                  <Users />
-                  Invite
-                </button>
+                <>
+                  <button
+                    className="primary"
+                    onClick={() => share("join/" + room.code)}
+                  >
+                    <Users />
+                    Invite
+                  </button>
+                  <button
+                    aria-label="Delete room"
+                    title="Delete shared room"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (
+                        !confirm(
+                          'Delete shared room "' +
+                            b.title +
+                            '"? This permanently removes the room, all 8 pages, messages, and any published editions for everyone.',
+                        )
+                      )
+                        return;
+                      await run(async () => {
+                        await api.deleteRoom(id);
+                        clearRoomLink("", id);
+                        notify("Shared room deleted.");
+                        go("desk");
+                      });
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                </>
               )}
             </div>
           </div>

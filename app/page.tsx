@@ -32,7 +32,7 @@ import {
   type Book,
 } from "@/lib/book";
 import { pageSVG } from "@/lib/art";
-import { drafts, go } from "@/lib/storage";
+import { drafts, go, getRoomLink, clearRoomLink } from "@/lib/storage";
 import * as cloud from "@/lib/cloud";
 import { Reader } from "./reader";
 import { Editor } from "./editor";
@@ -85,7 +85,13 @@ export default function App() {
     [notice, show] = useState(""),
     [rooms, roomsTo] = useState<cloud.Room[]>([]),
     [remote, remoteTo] = useState<cloud.Edition>(),
-    [fail, failure] = useState("");
+    [fail, failure] = useState(""),
+    [confirmDelete, setConfirmDelete] = useState<
+      | { kind: "draft"; book: Book; room?: cloud.Room }
+      | { kind: "room"; room: cloud.Room }
+      | null
+    >(null),
+    [deleting, setDeleting] = useState(false);
   const [tab, id] = route.split("/");
   useEffect(() => {
     const navigate = () => {
@@ -348,11 +354,20 @@ export default function App() {
                   </button>
                   <button
                     title="Delete"
-                    onClick={async () => {
-                      if (
-                        confirm("Delete this device copy of " + b.title + "?")
-                      )
-                        setList(await drafts(b.id));
+                    onClick={() => {
+                      const linkedId = getRoomLink(b.id);
+                      const norm = b.title.trim().toLowerCase();
+                      const match =
+                        rooms.find((r) => linkedId && r.id === linkedId) ||
+                        rooms.find(
+                          (r) =>
+                            r.info.title.trim().toLowerCase() === norm,
+                        );
+                      setConfirmDelete({
+                        kind: "draft",
+                        book: b,
+                        room: match,
+                      });
                     }}
                   >
                     <Trash2 />
@@ -370,12 +385,24 @@ export default function App() {
             </button>
           ) : rooms.length ? (
             rooms.map((r) => (
-              <a className="roomList" href={"#room/" + r.id} key={r.id}>
-                <Users />
-                {r.info.title}
-                <span>{r.owner_id === user.id ? "Host" : "Contributor"}</span>
-                <ArrowUpRight />
-              </a>
+              <div className="roomRow" key={r.id}>
+                <a className="roomList" href={"#room/" + r.id}>
+                  <Users />
+                  {r.info.title}
+                  <span>{r.owner_id === user.id ? "Host" : "Contributor"}</span>
+                  <ArrowUpRight />
+                </a>
+                {r.owner_id === user.id && (
+                  <button
+                    className="roomDel"
+                    title="Delete shared room"
+                    aria-label={"Delete shared room " + r.info.title}
+                    onClick={() => setConfirmDelete({ kind: "room", room: r })}
+                  >
+                    <Trash2 />
+                  </button>
+                )}
+              </div>
             ))
           ) : (
             <p>Open a draft and select Collaborate to start a room.</p>
@@ -431,6 +458,189 @@ export default function App() {
             if (!u && tab === "room") go("desk");
           }}
         />
+      )}
+      {confirmDelete && (
+        <Dialog
+          title={
+            confirmDelete.kind === "room"
+              ? 'Delete "' + confirmDelete.room.info.title + '"?'
+              : 'Delete "' + confirmDelete.book.title + '"?'
+          }
+          close={() => !deleting && setConfirmDelete(null)}
+        >
+          {confirmDelete.kind === "room" ? (
+            <>
+              <p>
+                This permanently deletes this shared room, all 8 pages,
+                messages, and any published editions for everyone. Only you
+                (the creator) can delete it.
+              </p>
+              <div className="deleteActions">
+                <button
+                  className="danger"
+                  disabled={deleting}
+                  onClick={async () => {
+                    setDeleting(true);
+                    try {
+                      await cloud.deleteRoom(confirmDelete.room.id);
+                      clearRoomLink("", confirmDelete.room.id);
+                      roomsTo((prev) =>
+                        prev.filter((x) => x.id !== confirmDelete.room.id),
+                      );
+                      setConfirmDelete(null);
+                      show("Shared room deleted.");
+                    } catch (e) {
+                      show(err(e));
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
+                >
+                  {deleting ? "Deleting…" : "Delete shared room"}
+                </button>
+                <button
+                  disabled={deleting}
+                  onClick={() => setConfirmDelete(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : confirmDelete.room &&
+            user &&
+            confirmDelete.room.owner_id === user.id ? (
+            <>
+              <p>
+                This zine is also in a shared room you created (
+                <strong>{confirmDelete.room.info.title}</strong>). Remove it
+                from the shared room too? Deleting the shared room removes all
+                8 pages, messages, and published editions for everyone.
+              </p>
+              <div className="deleteActions">
+                <button
+                  className="danger"
+                  disabled={deleting}
+                  onClick={async () => {
+                    setDeleting(true);
+                    try {
+                      await cloud.deleteRoom(confirmDelete.room!.id);
+                      clearRoomLink(
+                        confirmDelete.book.id,
+                        confirmDelete.room!.id,
+                      );
+                      roomsTo((prev) =>
+                        prev.filter((x) => x.id !== confirmDelete.room!.id),
+                      );
+                      setList(await drafts(confirmDelete.book.id));
+                      setConfirmDelete(null);
+                      show("Deleted local copy and shared room.");
+                    } catch (e) {
+                      show(err(e));
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
+                >
+                  {deleting ? "Deleting…" : "Delete local + shared room"}
+                </button>
+                <button
+                  disabled={deleting}
+                  onClick={async () => {
+                    setDeleting(true);
+                    try {
+                      setList(await drafts(confirmDelete.book.id));
+                      setConfirmDelete(null);
+                      show("Deleted local copy only. Shared room kept.");
+                    } catch (e) {
+                      show(err(e));
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
+                >
+                  Delete local copy only
+                </button>
+                <button
+                  disabled={deleting}
+                  onClick={() => setConfirmDelete(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : confirmDelete.room ? (
+            <>
+              <p>
+                This zine is in a shared room (
+                <strong>{confirmDelete.room.info.title}</strong>). Only the
+                creator can delete the shared room — you can only remove your
+                local copy from this device.
+              </p>
+              <div className="deleteActions">
+                <button
+                  className="danger"
+                  disabled={deleting}
+                  onClick={async () => {
+                    setDeleting(true);
+                    try {
+                      clearRoomLink(confirmDelete.book.id);
+                      setList(await drafts(confirmDelete.book.id));
+                      setConfirmDelete(null);
+                      show("Deleted local copy on this device.");
+                    } catch (e) {
+                      show(err(e));
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
+                >
+                  Delete local copy
+                </button>
+                <button
+                  disabled={deleting}
+                  onClick={() => setConfirmDelete(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>
+                Delete this device copy of{" "}
+                <strong>{confirmDelete.book.title}</strong>? This cannot be
+                undone.
+              </p>
+              <div className="deleteActions">
+                <button
+                  className="danger"
+                  disabled={deleting}
+                  onClick={async () => {
+                    setDeleting(true);
+                    try {
+                      clearRoomLink(confirmDelete.book.id);
+                      setList(await drafts(confirmDelete.book.id));
+                      setConfirmDelete(null);
+                      show("Draft deleted.");
+                    } catch (e) {
+                      show(err(e));
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
+                >
+                  Delete local copy
+                </button>
+                <button
+                  disabled={deleting}
+                  onClick={() => setConfirmDelete(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+        </Dialog>
       )}
       {notice && (
         <button className="toast" role="status" onClick={() => show("")}>

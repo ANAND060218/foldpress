@@ -639,3 +639,41 @@ a.btn.primary:hover,
   height: 100%;
   display: block;
 }
+
+.roomRow {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  gap: 8px;
+}
+.roomRow .roomList {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+.roomRow .roomDel {
+  flex: none;
+  margin-right: 10px;
+  color: #8f1d1d;
+}
+.roomRow .roomDel:hover {
+  background: #fdecec;
+  border-color: #e4b4b4;
+}
+button.danger,
+a.btn.danger {
+  background: #a4262c;
+  color: #fff;
+  border-color: #a4262c;
+}
+button.danger:hover,
+a.btn.danger:hover {
+  background: #841e23;
+  color: #fff;
+}
+.deleteActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}

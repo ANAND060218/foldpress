@@ -218,6 +218,8 @@ export const withdraw = async (id: string) =>
   checked(
     client().from("editions").delete().eq("id", id).select("id").single(),
   );
+export const deleteRoom = async (id: string) =>
+  checked(client().from("rooms").delete().eq("id", id).select("id").single());
 export const rotate = async (id: string) =>
   checked(
     client()

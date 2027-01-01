@@ -28,6 +28,44 @@ export async function drafts(value?: Book | string): Promise<Book[]> {
 export const go = (hash: string) => {
   location.hash = hash;
 };
+const ROOM_LINKS_KEY = "foldpress-room-links";
+function readRoomLinks(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(ROOM_LINKS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+export function setRoomLink(draftId: string, roomId: string) {
+  try {
+    const links = readRoomLinks();
+    links[draftId] = roomId;
+    localStorage.setItem(ROOM_LINKS_KEY, JSON.stringify(links));
+  } catch {}
+}
+export function getRoomLink(draftId: string): string | undefined {
+  return readRoomLinks()[draftId];
+}
+export function clearRoomLink(draftId: string, roomId?: string) {
+  try {
+    const links = readRoomLinks();
+    let changed = false;
+    if (draftId && draftId in links) {
+      delete links[draftId];
+      changed = true;
+    }
+    if (roomId) {
+      for (const [k, v] of Object.entries(links)) {
+        if (v === roomId) {
+          delete links[k];
+          changed = true;
+        }
+      }
+    }
+    if (changed) localStorage.setItem(ROOM_LINKS_KEY, JSON.stringify(links));
+  } catch {}
+}
 export function download(blob: Blob, name: string) {
   const a = document.createElement("a");
   const url = URL.createObjectURL(blob);
