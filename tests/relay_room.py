@@ -26,6 +26,12 @@ async def run():
         if i==6:
           await click(b,"Refresh")
           assert "Page secret 0" not in await b.locator("body").inner_text()
+          hidden=b.get_by_role("img",name="Hidden page 1",exact=True)
+          await expect(hidden.locator("circle")).to_have_count(2)
+          for width in (390,1360):
+            await b.set_viewport_size({"width":width,"height":900})
+            rect=await hidden.bounding_box()
+            assert rect and rect["width"]>75 and abs(rect["height"]-rect["width"]*594/420)<2,rect
           await b.screenshot(path="tmp/blind-hidden.png")
       await asyncio.gather(*(p.locator(".unveil").wait_for(timeout=21000) for p in [a,b]))
       for p in [a,b]:

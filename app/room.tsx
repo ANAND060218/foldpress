@@ -578,7 +578,12 @@ function HiddenPage({ i }: { i: number }) {
     <svg
       role="img"
       aria-label={"Hidden page " + (i + 1)}
-      style={{ width: "100%", display: "block", background: "#193b3c" }}
+      style={{
+        width: "100%",
+        height: "auto",
+        display: "block",
+        background: "#193b3c",
+      }}
       viewBox="0 0 420 594"
     >
       <text x="210" y="275" fill="#fff3de" fontSize="74" textAnchor="middle">
