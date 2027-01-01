@@ -206,22 +206,33 @@ export function AiPanel({
       </div>
 
       {candidate && (
-        <div className="aiConfirmBar">
-          <span>Preview on page</span>
+        <div className="aiConfirmBar" role="region" aria-label="Preview edit">
+          <span>
+            <strong>Preview ready</strong> — check the page, then apply or
+            cancel.
+          </span>
           <div className="row">
             <button
               className="primary"
               onClick={() => {
                 if (candidate.base !== p)
                   notify("Page changed — try sending again.");
-                else apply(candidate.next);
+                else {
+                  apply(candidate.next);
+                  notify("AI edit applied. Use Undo anytime.");
+                }
                 discard();
               }}
             >
-              <Check size={15} /> Accept
+              <Check size={15} /> Accept edit
             </button>
-            <button onClick={discard}>
-              <X size={15} /> Discard
+            <button
+              onClick={() => {
+                discard();
+                notify("AI preview discarded.");
+              }}
+            >
+              <X size={15} /> Reject
             </button>
           </div>
         </div>
