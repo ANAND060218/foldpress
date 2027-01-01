@@ -184,16 +184,23 @@ export async function POST(req: Request) {
             { role: "system", content: systemPrompt },
             { role: "user", content: userContent },
           ],
-          max_tokens: 240,
-          temperature: 0.35,
+          max_tokens: 1024,
         }),
-        signal: AbortSignal.timeout(13000),
+        signal: AbortSignal.timeout(25000),
       });
-      if (!mRes.ok) return result(503, "Mantle model could not respond.");
+      if (!mRes.ok) {
+        const errBody = await mRes.text().catch(() => "");
+        return result(
+          503,
+          `Mantle HTTP ${mRes.status}: ${errBody.replace(/\s+/g, " ").slice(0, 140)}`,
+        );
+      }
       const mJson = (await mRes.json()) as {
-        choices?: { message?: { content?: string } }[];
+        choices?: { message?: { content?: string; reasoning_content?: string } }[];
       };
       rawOut = mJson.choices?.[0]?.message?.content || "";
+      if (!rawOut.trim())
+        return result(503, "Mantle returned empty content (try again).");
     } else {
       if (!region || !modelId)
         return result(503, "Image description requires Bedrock Runtime.");

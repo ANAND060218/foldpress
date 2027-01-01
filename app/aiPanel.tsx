@@ -88,44 +88,71 @@ export function AiPanel({
 
     let replyObj: ChatReply | null = null;
     let badge = "Smart local";
+    let fallbackNote = "";
 
     if (cloudOn && signedIn) {
       try {
         const token = (await backend?.auth.getSession())?.data?.session
           ?.access_token;
-        if (!token) throw Error("no-token");
+        if (!token) throw Error("Sign in again to use cloud AI.");
+        const isVisual =
+          /\b(describe|what is (?:present |)in|what's in|look at|see this|this card|this image|alt text)\b/i.test(
+            promptText,
+          );
+        const body = isVisual
+          ? {
+              task: "alt",
+              image: (
+                await (await import("@/lib/export")).raster(book, index, 1)
+              )
+                .toDataURL("image/jpeg", 0.72)
+                .split(",")[1],
+            }
+          : {
+              task: "chat",
+              text: promptText,
+              context: {
+                layout: p.layout,
+                size: p.size,
+                bend: p.bend,
+                caption: p.text.slice(0, 400),
+                alt: p.alt.slice(0, 400),
+                title: book.title.slice(0, 120),
+              },
+            };
         const res = await fetch("/api/assist", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: "Bearer " + token,
           },
-          body: JSON.stringify({
-            task: "chat",
-            text: promptText,
-            context: {
-              layout: p.layout,
-              size: p.size,
-              bend: p.bend,
-              caption: p.text.slice(0, 400),
-              alt: p.alt.slice(0, 400),
-              title: book.title.slice(0, 120),
-            },
-          }),
-          signal: AbortSignal.timeout(18000),
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(28000),
         });
         const data = await res.json();
         if (res.ok && data.answer) {
-          replyObj = data.answer as ChatReply;
+          if (isVisual && typeof data.answer === "string") {
+            replyObj = { reply: data.answer, ops: { alt: data.answer } };
+          } else {
+            replyObj = data.answer as ChatReply;
+          }
           badge = modelLabel;
+        } else {
+          fallbackNote = String(data?.message || `HTTP ${res.status}`);
         }
-      } catch {
-        badge = "Smart local";
+      } catch (e) {
+        fallbackNote =
+          e instanceof Error ? e.message : "Cloud request failed.";
       }
     }
 
     if (!replyObj) {
       replyObj = localChatEdit(promptText, book, index);
+      if (fallbackNote)
+        replyObj = {
+          ...replyObj,
+          reply: `${replyObj.reply} (${fallbackNote})`,
+        };
     }
 
     const hasOps = Object.keys(replyObj.ops).length > 0;
