@@ -262,22 +262,70 @@ export async function poster(b: Book, link: string) {
   pdf.setProperties({ title: b.title + " · Poster", author: b.author });
   return pdf.output("blob");
 }
+export async function webtoon(
+  b: Book,
+  finish: Finish = "color",
+  link = "",
+  save = true,
+) {
+  const pw = 840,
+    ph = 1188,
+    gap = 28,
+    pad = 40,
+    footer = link ? 220 : 120;
+  const c = document.createElement("canvas");
+  c.width = pw + pad * 2;
+  c.height = pad + b.pages.length * ph + (b.pages.length - 1) * gap + footer;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#132f32";
+  ctx.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < b.pages.length; i++) {
+    const img = await raster(b, i, 2, finish);
+    ctx.drawImage(img, pad, pad + i * (ph + gap), pw, ph);
+  }
+  ctx.fillStyle = "#fff5d8";
+  ctx.font = "bold 30px Georgia";
+  ctx.textAlign = "left";
+  ctx.fillText(b.title, pad, c.height - footer + 64, c.width - pad * 2 - (link ? 170 : 0));
+  ctx.font = "22px monospace";
+  ctx.fillStyle = "#d9d2bc";
+  ctx.fillText("FoldPress · 8-page comic strip", pad, c.height - footer + 104);
+  if (link) {
+    const code = new Image();
+    code.src = await (
+      await import("qrcode")
+    ).toDataURL(link, { width: 150, margin: 3, errorCorrectionLevel: "M" });
+    await code.decode();
+    ctx.drawImage(code, c.width - pad - 150, c.height - footer + 36, 150, 150);
+  }
+  const blob = await new Promise<Blob>((r) =>
+    c.toBlob((x) => r(x!), "image/png"),
+  );
+  if (save) download(blob, b.title + "-webtoon-strip.png");
+  return blob;
+}
 export async function pack(
   book: Book,
   finish: Finish,
   marks: boolean,
   link: string,
+  printPaper: Paper = "A4",
 ) {
   const { zipSync, strToU8 } = await import("fflate");
   const files: Record<string, Uint8Array> = {
     "project.json": strToU8(JSON.stringify(book)),
   };
-  for (const format of ["A4", "Letter", "Reading", "Story"] as const) {
+  for (const [name, format] of [
+    [`Book-${printPaper}.pdf`, printPaper],
+    ["Reading.pdf", "Reading"],
+    ["Story-cover.png", "Story"],
+  ] as const) {
     const data = await exportBook(book, format, finish, marks, link, false);
-    files[format + (format === "Story" ? ".png" : ".pdf")] = new Uint8Array(
-      await data.arrayBuffer(),
-    );
+    files[name] = new Uint8Array(await data.arrayBuffer());
   }
+  files["Webtoon-strip.png"] = new Uint8Array(
+    await (await webtoon(book, finish, link, false)).arrayBuffer(),
+  );
   files[link ? "QR-flyer.pdf" : "Draft-flyer.pdf"] = new Uint8Array(
     await (await poster(book, link)).arrayBuffer(),
   );

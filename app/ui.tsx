@@ -94,7 +94,7 @@ export function PrintDialog({
   restricted?: boolean;
   close: () => void;
 }) {
-  const [paper, set] = useState<Paper | "Reading" | "Story">("A4"),
+  const [paper, set] = useState<Paper | "Reading" | "Story" | "Webtoon">("A4"),
     [finish, m] = useState<Finish>("color"),
     [proof, setProof] = useState<{ src: string; dense: number }[]>([]),
     [marks, g] = useState(true),
@@ -175,9 +175,10 @@ export function PrintDialog({
           <option value="Letter">US Letter · folded booklet</option>
           <option value="Reading">Reader PDF · 8 upright pages</option>
           <option value="Story">Social cover · 9:16 PNG</option>
+          <option value="Webtoon">Webtoon strip · vertical PNG</option>
         </select>
       </label>
-      {paper !== "Reading" && paper !== "Story" && (
+      {paper !== "Reading" && paper !== "Story" && paper !== "Webtoon" && (
         <>
           <label className="tick">
             <input
@@ -210,11 +211,12 @@ export function PrintDialog({
           <option value="riso">Risograph · navy &amp; coral</option>
         </select>
       </label>
-      {paper === "Story" ? (
+      {paper === "Story" || paper === "Webtoon" ? (
         <p className="muted">
           {released
-            ? "A reader QR will appear below the cover."
-            : "Draft cover only. Open a published edition to include its reader QR."}
+            ? "A reader QR will appear below the " +
+              (paper === "Webtoon" ? "strip." : "cover.")
+            : "Draft image only. Open a published edition to include its reader QR."}
         </p>
       ) : (
         <>
@@ -248,7 +250,7 @@ export function PrintDialog({
           )}
         </>
       )}
-      {released && paper !== "Story" && (
+      {released && paper !== "Story" && paper !== "Webtoon" && (
         <label className="tick">
           <input
             type="checkbox"
@@ -273,14 +275,19 @@ export function PrintDialog({
         onClick={async () => {
           wait(true);
           try {
-            const { exportBook } = await import("@/lib/export");
-            await exportBook(
-              book,
-              paper,
-              finish,
-              marks,
-              (qr || paper === "Story") && released ? publicURL : "",
-            );
+            if (paper === "Webtoon") {
+              const { webtoon } = await import("@/lib/export");
+              await webtoon(book, finish, released ? publicURL : "");
+            } else {
+              const { exportBook } = await import("@/lib/export");
+              await exportBook(
+                book,
+                paper,
+                finish,
+                marks,
+                (qr || paper === "Story") && released ? publicURL : "",
+              );
+            }
           } catch (e) {
             fail(err(e));
           } finally {
@@ -291,7 +298,8 @@ export function PrintDialog({
         <Download />
         {loading
           ? "Preparing…"
-          : "Download " + (paper === "Story" ? "PNG" : "PDF")}
+          : "Download " +
+            (paper === "Story" || paper === "Webtoon" ? "PNG" : "PDF")}
       </button>
       {released && (
         <button
@@ -326,7 +334,13 @@ export function PrintDialog({
             try {
               await (
                 await import("@/lib/export")
-              ).pack(book, finish, marks, released ? publicURL : "");
+              ).pack(
+                book,
+                finish,
+                marks,
+                released ? publicURL : "",
+                paper === "Letter" ? "Letter" : "A4",
+              );
             } catch (e) {
               fail(err(e));
             } finally {
