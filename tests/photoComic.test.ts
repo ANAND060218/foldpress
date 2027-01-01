@@ -39,7 +39,7 @@ test("Every photo is used, every crop stays inside the source, and invalid count
   for (const n of [0, 9, 2.4]) assert.throws(() => storyboard(n));
 });
 
-test("Four distinct deterministic styles preserve alpha and the photo option is unchanged", () => {
+test("All ten distinct deterministic styles preserve alpha and the photo option is unchanged", () => {
   const base = Uint8ClampedArray.from({ length: 4 * 49 }, (_, i) =>
     i % 4 === 3 ? 255 : (i * 29) % 256,
   );
@@ -53,7 +53,7 @@ test("Four distinct deterministic styles preserve alpha and the photo option is 
     assert.deepEqual(d, copy);
     return String(d);
   });
-  assert.equal(new Set(variants).size, 4);
+  assert.equal(new Set(variants).size, finishes.length);
 });
 
 test("A comic uses editable layers and readable captions with independent alt text", () => {

@@ -38,6 +38,42 @@ import { Reader } from "./reader";
 import { Editor } from "./editor";
 import { RoomView } from "./room";
 import { Dialog, Art, Brand, err } from "./ui";
+import { InfoPage, type InfoKey } from "./info";
+function UserAvatar({
+  user,
+  size = 24,
+}: {
+  user: cloud.User;
+  size?: number;
+}) {
+  const [broken, setBroken] = useState(false);
+  const src =
+    !broken && user.image && /^https:\/\//i.test(user.image)
+      ? user.image
+      : null;
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        className="avatarImg"
+        style={{ width: size, height: size }}
+        onError={() => setBroken(true)}
+      />
+    );
+  }
+  return (
+    <span
+      className="avatar"
+      style={{ width: size, height: size, lineHeight: `${size}px` }}
+    >
+      {(user.name || user.email || "U")[0]}
+    </span>
+  );
+}
 const PhotoComic = React.lazy(async () => ({
   default: (await import("./photoComic")).PhotoComic,
 }));
@@ -151,9 +187,7 @@ export default function App() {
             >
               {user ? (
                 <>
-                  <span className="avatar">
-                    {(user.name || user.email || "U")[0]}
-                  </span>
+                  <UserAvatar user={user} size={24} />
                   {user.name || "Account"}
                 </>
               ) : (
@@ -305,12 +339,20 @@ export default function App() {
             <p>Open a draft and select Collaborate to start a room.</p>
           )}
         </main>
+      ) : ["about", "privacy", "terms", "help"].includes(tab) ? (
+        <InfoPage page={tab as InfoKey} />
       ) : (
         <Home create={() => create(true)} />
       )}
       {!full && (
         <footer className="shell row spread">
           <Brand />
+          <nav className="footerLinks" aria-label="Information">
+            <a href="#about">About</a>
+            <a href="#help">Help</a>
+            <a href="#privacy">Privacy</a>
+            <a href="#terms">Terms</a>
+          </nav>
           <span>Made for small presses & big imaginations.</span>
         </footer>
       )}
@@ -644,7 +686,25 @@ function Account({
     >
       {user ? (
         <>
-          <p>{user.email}</p>
+          <div className="row">
+            <UserAvatar user={user} size={44} />
+            <div>
+              <strong>{user.name || "Account"}</strong>
+              <p className="muted" style={{ margin: 0 }}>
+                {user.email}
+              </p>
+            </div>
+          </div>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Your profile photo is visible only to you.{" "}
+            <a href="#privacy" onClick={close}>
+              Privacy
+            </a>{" "}
+            ·{" "}
+            <a href="#terms" onClick={close}>
+              Terms
+            </a>
+          </p>
           <button
             onClick={async () => {
               await cloud.backend?.auth.signOut();

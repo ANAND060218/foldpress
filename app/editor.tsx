@@ -60,6 +60,7 @@ import { go, importPhoto, download } from "@/lib/storage";
 import { createRoom, type User } from "@/lib/cloud";
 import { Art, Dialog, PrintDialog, err } from "./ui";
 import { templates, design, applyTemplate } from "@/lib/templates";
+import { finishes, styleDataUrl } from "@/lib/photoComic";
 import { LayerControls } from "./layerControls";
 import { Script } from "./script";
 const tools = [
@@ -1019,6 +1020,45 @@ export function Editor({
                   : ""}
                 JPEG, PNG or WebP. Photos are resized in your browser.
               </p>
+              <label>
+                Image description (alt text)
+                <textarea
+                  id="photo-panel-description"
+                  name="photoDescription"
+                  rows={2}
+                  maxLength={400}
+                  placeholder="Describe this photo for screen readers and Read aloud…"
+                  value={p.alt}
+                  onChange={(e) => patch({ alt: e.target.value })}
+                />
+              </label>
+              {s && s.kind === "photo" && s.src && (
+                <>
+                  <small className="eyebrow">Convert selected photo style</small>
+                  <div className="styleGrid">
+                    {finishes.map((look) => (
+                      <button
+                        key={look}
+                        disabled={busy || s.locked}
+                        onClick={async () => {
+                          wait(true);
+                          try {
+                            const nextSrc = await styleDataUrl(s.src!, look);
+                            edit({ src: nextSrc });
+                            notify(`Applied "${look}" style to selected photo.`);
+                          } catch (e) {
+                            notify(err(e));
+                          } finally {
+                            wait(false);
+                          }
+                        }}
+                      >
+                        {look}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           )}
           {panel === "Layers" && (

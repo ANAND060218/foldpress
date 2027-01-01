@@ -1,6 +1,11 @@
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { meta, bookSchema, type Book, type Page, type Meta } from "./book";
-export type User = { id: string; name?: string | null; email?: string | null };
+export type User = {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
 export const backend =
   typeof window !== "undefined" &&
   process.env.NEXT_PUBLIC_CLOUD &&
