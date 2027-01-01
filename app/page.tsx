@@ -739,10 +739,12 @@ function Account({
               </p>
             </div>
           </div>
-          <p className="muted" style={{ fontSize: 13 }}>
-            <a className="btn primary" href="#settings" onClick={close}>
+          <div className="row" style={{ marginTop: 12, marginBottom: 8 }}>
+            <a className="btn primary wide" href="#settings" onClick={close}>
               Creator settings
-            </a>{" "}
+            </a>
+          </div>
+          <p className="muted" style={{ fontSize: 13 }}>
             Your photo is private unless you opt in.{" "}
             <a href="#privacy" onClick={close}>
               Privacy

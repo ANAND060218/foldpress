@@ -612,3 +612,18 @@ audio {
   font-weight: 600;
   border-radius: 999px;
 }
+
+/* Global high-contrast fix for link-buttons styled with .btn.primary */
+a.btn.primary,
+.btn.primary {
+  background: #152e35;
+  color: #fff;
+  border-color: #152e35;
+  text-decoration: none;
+}
+a.btn.primary:hover,
+.btn.primary:hover {
+  background: #1e424c;
+  border-color: #1e424c;
+  color: #fff;
+}
