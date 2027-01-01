@@ -4,17 +4,21 @@ import { claimMic, Recorder } from "./audio";
 import { Mic, Square } from "lucide-react";
 import { available, deviceDraft } from "@/lib/device";
 import { backend } from "@/lib/cloud";
+import { speakerBeats } from "../lib/speech";
 import { localDraft, type Task } from "@/lib/assist";
 import { layer, type Book, type Layer, type Page } from "@/lib/book";
 type Speech = {
   lang: string;
   continuous: boolean;
+  interimResults: boolean;
   start: () => void;
   abort: () => void;
   stop: () => void;
   onresult: (e: {
     resultIndex: number;
-    results: ArrayLike<ArrayLike<{ transcript: string }>>;
+    results: ArrayLike<
+      ArrayLike<{ transcript: string }> & { isFinal: boolean }
+    >;
   }) => void;
   onend: () => void;
   onerror: (e: { error: string }) => void;
@@ -56,6 +60,52 @@ export function Script({
     [hasImages, visual] = useState(false),
     [device, useDevice] = useState(false);
   const count = useRef(0);
+  const [interim, partial] = useState(""),
+    [timer, seconds] = useState(0),
+    [peak, level] = useState<number | null>(null);
+  useEffect(() => {
+    if (!recording) return;
+    let alive = true,
+      stream: MediaStream | undefined,
+      ctx: AudioContext | undefined;
+    const start = Date.now();
+    seconds(0);
+    level(null);
+    let analyzer: AnalyserNode | undefined;
+    const values = new Uint8Array(512);
+    const tick = setInterval(() => {
+      seconds(Math.floor((Date.now() - start) / 1000));
+      if (analyzer) {
+        analyzer.getByteTimeDomainData(values);
+        let sum = 0;
+        for (const v of values) sum += (v - 128) ** 2;
+        level(Math.min(1, Math.sqrt(sum / values.length) / 32));
+      }
+    }, 125);
+    navigator.mediaDevices
+      ?.getUserMedia({ audio: true })
+      .then(async (media) => {
+        if (!alive) {
+          media.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = media;
+        ctx = new AudioContext();
+        analyzer = ctx.createAnalyser();
+        analyzer.fftSize = 512;
+        ctx.createMediaStreamSource(media).connect(analyzer);
+        await ctx.resume();
+      })
+      .catch(() => {
+        if (alive) level(null);
+      });
+    return () => {
+      alive = false;
+      clearInterval(tick);
+      stream?.getTracks().forEach((t) => t.stop());
+      void ctx?.close();
+    };
+  }, [recording]);
   useEffect(() => {
     let alive = true;
     Promise.all([available(), available(true)]).then(([text, image]) => {
@@ -111,16 +161,32 @@ export function Script({
     const r = (rec.current = new Impl());
     r.lang = lang;
     r.continuous = true;
+    r.interimResults = true;
+    partial("");
+    cancel();
+    const committed = new Set<number>();
     r.onresult = (e) => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const s = e.results[i][0].transcript;
-        type((t) => (t + " " + s).trim().slice(0, 400));
+      const draft: string[] = [];
+      for (let i = 0; i < e.results.length; i++) {
+        const result = e.results[i],
+          t = result[0].transcript.trim();
+        if (!result.isFinal) {
+          draft.push(t);
+          continue;
+        }
+        if (!committed.has(i)) {
+          committed.add(i);
+          type((v) => (v + " " + t).trim().slice(0, 400));
+          cancel();
+        }
       }
+      partial(draft.join(" "));
     };
     r.onerror = () =>
       notify("Speech stopped. Check microphone permission or type your scene.");
     r.onend = () => {
       unlock.current();
+      partial("");
       listen(false);
       rec.current = null;
     };
@@ -144,10 +210,7 @@ export function Script({
         return notify("Choose a story page before adding a caption.");
       next.text = phrase.trim();
     } else if (kind === "Panels" || kind === "draft") {
-      const lines = phrase
-        .split(kind === "draft" ? /\n+/ : /\n+|(?<=[.!?]) +/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const lines = speakerBeats(phrase, kind === "draft");
       if (lines.length > 4 || p.layers.length + lines.length > 200)
         return notify(
           "Use up to four lines and leave space for the new layers.",
@@ -155,9 +218,11 @@ export function Script({
       next.layout = lines.length > 2 ? 6 : lines.length === 2 ? 5 : 1;
       next.layers = [
         ...p.layers,
-        ...lines.map((text, i) =>
+        ...lines.map(({ text, speaker, tint }, i) =>
           layer("bubble", {
             text,
+            background: speaker ? tint : undefined,
+            style: speaker ? "speech" : undefined,
             x: 40 + 182 * (i % 2),
             y: 92 + 151 * Math.floor(i / 2),
             w: lines.length === 1 ? 338 : 156,
@@ -317,6 +382,23 @@ export function Script({
           </>
         )}
       </button>
+      {recording && (
+        <div role="status">
+          <strong>Listening · {timer}s</strong>{" "}
+          {peak !== null ? (
+            <meter min={0} max={1} value={peak} aria-label="Microphone level" />
+          ) : (
+            "Level unavailable"
+          )}
+          <p aria-live="polite">{interim || "Speak when ready"}</p>
+        </div>
+      )}
+      {mode === "Script" && (
+        <p>
+          One speaker per line, such as “Mira: Where next?” Review the panel
+          preview before accepting.
+        </p>
+      )}
       <textarea
         name="script"
         aria-label="Story or command"

@@ -12,6 +12,8 @@
   "backend": {
     "auth": {
       "appName": "foldpress",
+      // Optional. Run node scripts/google.mjs with GOOGLE_CLIENT_ID after storing GOOGLE_CLIENT_SECRET in BACKEND.
+      // GOOGLE_PROVIDER_SLOT
       "emailAndPassword": {
         "enabled": true
       }

@@ -684,6 +684,33 @@ function Account({
             }
           }}
         >
+          {!register && process.env.NEXT_PUBLIC_GOOGLE === "on" && (
+            <button
+              type="button"
+              className="wide"
+              disabled={busy}
+              onClick={async () => {
+                wait(true);
+                try {
+                  const result = await cloud.backend!.auth.signIn.social({
+                    provider: "google",
+                    callbackURL:
+                      location.origin + location.pathname + location.hash,
+                  });
+                  if (result.error || !result.data?.url)
+                    throw Error(
+                      "Google sign-in is unavailable. Use email to continue.",
+                    );
+                  location.assign(result.data.url);
+                } catch (e) {
+                  set(err(e));
+                  wait(false);
+                }
+              }}
+            >
+              Continue with Google
+            </button>
+          )}
           {register && (
             <label>
               Display name
