@@ -3,12 +3,13 @@ import { useState, useRef, useEffect } from "react";
 import { type Book } from "../lib/book";
 import { moods, renderLoop, type Mood } from "@/lib/music";
 import { Recorder } from "./audio";
-import { codec, living } from "../lib/living";
+import { codec, living, videoRatios, type VideoRatio } from "../lib/living";
 import { download } from "../lib/storage";
 import { backend } from "@/lib/cloud";
 import { langs, localStory, type Lang } from "@/lib/director";
 export function Living({ book, link }: { book: Book; link: string }) {
   const [mood, pick] = useState<Mood | "">(""),
+    [ratio, setRatio] = useState<VideoRatio>("9:16"),
     [volume, level] = useState(30),
     [duck, auto] = useState(true),
     [previewing, setPreviewing] = useState(false);
@@ -162,7 +163,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
     (book.id === "home" && location.hash === "#read/home");
   return (
     <details className="living">
-      <summary>Living Comic · 9:16 video</summary>
+      <summary>Living Comic · video ({ratio})</summary>
       <p>
         Animated pages and subtitles.{" "}
         {link
@@ -173,6 +174,19 @@ export function Living({ book, link }: { book: Book; link: string }) {
         disabled={progress >= 0}
         style={{ border: 0, padding: 0, minWidth: 0 }}
       >
+        <label>
+          Video ratio
+          <select
+            value={ratio}
+            onChange={(e) => setRatio(e.target.value as VideoRatio)}
+          >
+            {(Object.keys(videoRatios) as VideoRatio[]).map((k) => (
+              <option key={k} value={k}>
+                {videoRatios[k].label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           Seconds per page
           <select value={seconds} onChange={(e) => time(+e.target.value)}>
@@ -340,6 +354,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
                       ),
                     },
                     {
+                      ratio,
                       audio,
                       mood: mood || undefined,
                       volume: volume / 100,

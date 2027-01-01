@@ -3,7 +3,14 @@ import { wrap } from "./art";
 import { raster } from "./export";
 import { score, type Mood } from "./music";
 import { download } from "./storage";
+export const videoRatios = {
+  "9:16": { label: "9:16 · Reels / Shorts", w: 720, h: 1280 },
+  "1:1": { label: "1:1 · Square post", w: 1080, h: 1080 },
+  "16:9": { label: "16:9 · YouTube / Landscape", w: 1280, h: 720 },
+} as const;
+export type VideoRatio = keyof typeof videoRatios;
 export type ReelOptions = {
+  ratio?: VideoRatio;
   seconds: number;
   audio: boolean;
   mood?: Mood;
@@ -79,10 +86,19 @@ export async function living(
         ? "This browser cannot record narrated video. Deselect audio or use Chrome."
         : "Video not supported in this browser. Use the reading PDF or Chrome.",
     );
+  const ratioKey: VideoRatio = opts.ratio || "9:16";
+  const { w: W, h: H } = videoRatios[ratioKey];
+  const isWide = ratioKey === "16:9";
+  const headerH = isWide ? 60 : 88;
+  const subH = isWide ? 118 : ratioKey === "1:1" ? 168 : 230;
+  const availH = H - headerH - subH - 28;
+  const maxPageW = isWide ? Math.min(460, (availH * 420) / 594) : Math.min(W - 80, (availH * 420) / 594);
+  const subW = W - 80;
+  const subFont = isWide ? 26 : 32;
   const ac = sound ? new AudioContext() : undefined;
   const canvas = document.createElement("canvas");
-  canvas.width = 720;
-  canvas.height = 1280;
+  canvas.width = W;
+  canvas.height = H;
   const g = canvas.getContext("2d")!,
     stream = canvas.captureStream(24);
   let timer = 0;
@@ -162,14 +178,14 @@ export async function living(
         : undefined;
     const cap = (v: number) => Math.max(0, Math.min(1, v));
     const words = frames.map((f) =>
-      wrap(f.words.replace(/\s+/g, " "), 640, 32, "sans-serif", true),
+      wrap(f.words.replace(/\s+/g, " "), subW, subFont, "sans-serif", true),
     );
     function drawPage(i: number, u: number) {
       const zoom = 1 + 0.052 * u;
-      const width = 640 * zoom,
+      const width = maxPageW * zoom,
         height = (width * 594) / 420;
-      const x = (720 - width) / 2 + (i % 2 ? -1 : 1) * (u - 0.5) * 22,
-        y = 106 - 26 * u;
+      const x = (W - width) / 2 + (i % 2 ? -1 : 1) * (u - 0.5) * 18,
+        y = headerH + (availH - height) / 2 + (0.5 - u) * 14;
       g.drawImage(art[i].plain, x, y, width, height);
       if (art[i].plain !== art[i].full) {
         g.save();
@@ -182,24 +198,29 @@ export async function living(
     function paint(t: number) {
       const i = frames.findIndex((f) => t < f.end);
       g.fillStyle = "#132f32";
-      g.fillRect(0, 0, 720, 1280);
+      g.fillRect(0, 0, W, H);
       g.fillStyle = "#fff5d8";
-      g.font = "bold 24px monospace";
+      g.font = isWide ? "bold 20px monospace" : "bold 24px monospace";
       g.textAlign = "center";
       g.fillText(
         i < 0
           ? "FOLDPRESS   /   READ THE BOOK"
           : "FOLDPRESS   /   0" + (i + 1) + "   OF   08",
-        360,
-        61,
+        W / 2,
+        isWide ? 38 : 61,
       );
       if (i < 0) {
         if (qr) {
-          g.font = "bold 54px Georgia";
-          g.fillText(book.title, 360, 292, 640);
-          g.drawImage(qr, 136, 402, 448, 448);
-          g.font = "30px sans-serif";
-          g.fillText("Scan to read the full edition", 360, 964);
+          const qrSize = Math.min(420, Math.floor(H * 0.45));
+          g.font = isWide ? "bold 42px Georgia" : "bold 54px Georgia";
+          g.fillText(book.title, W / 2, Math.max(headerH + 54, H * 0.22), W - 80);
+          g.drawImage(qr, (W - qrSize) / 2, (H - qrSize) / 2, qrSize, qrSize);
+          g.font = isWide ? "24px sans-serif" : "30px sans-serif";
+          g.fillText(
+            "Scan to read the full edition",
+            W / 2,
+            Math.min(H - 42, (H + qrSize) / 2 + 64),
+          );
         }
         return;
       }
@@ -208,21 +229,25 @@ export async function living(
         ease = cap((t - f.start) / 0.32);
       if (i && ease < 1) drawPage(i - 1, 1);
       g.save();
-      if (opts.transition === "slide") g.translate((1 - ease) * 720, 0);
+      if (opts.transition === "slide") g.translate((1 - ease) * W, 0);
       else g.globalAlpha = ease;
       drawPage(i, u);
       g.restore();
+      const subTop = H - subH;
       g.fillStyle = "#132f32";
-      g.fillRect(0, 1050, 720, 230);
+      g.fillRect(0, subTop, W, subH);
       g.fillStyle = "#fff5d8";
-      g.font = "bold 32px sans-serif";
+      g.font = `bold ${subFont}px sans-serif`;
+      const maxLines = isWide ? 2 : 3;
       const lines = words[i],
-        offset = Math.floor(u * Math.ceil(lines.length / 3)) * 3;
+        offset = Math.floor(u * Math.ceil(lines.length / maxLines)) * maxLines;
       lines
-        .slice(offset, offset + 3)
-        .forEach((s, j) => g.fillText(s, 360, 1110 + j * 42, 644));
+        .slice(offset, offset + maxLines)
+        .forEach((s, j) =>
+          g.fillText(s, W / 2, subTop + (isWide ? 42 : 58) + j * (subFont + 10), subW),
+        );
       g.fillStyle = "#ff7544";
-      g.fillRect(0, 1268, (720 * t) / total, 12);
+      g.fillRect(0, H - 12, (W * t) / total, 12);
     }
     signal.throwIfAborted();
     const stop = () => {
@@ -281,7 +306,7 @@ export async function living(
     const ext = mimeType.includes("mp4") ? "mp4" : "webm";
     const movie = new Blob(chunks, { type: "video/" + ext });
     if (opts.preview) opts.preview(movie);
-    else download(movie, "FoldPress-story." + ext);
+    else download(movie, "FoldPress-story-" + ratioKey.replace(":", "x") + "." + ext);
     return track;
   } finally {
     clearInterval(timer);
