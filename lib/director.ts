@@ -88,11 +88,11 @@ export function prompt(r: Request) {
   }
   return (
     common +
-    "Translate all " +
+    "Translate every value in the input JSON object into " +
+    langs[r.language] +
+    ". Output a single JSON object with the exact same keys (l1 through l" +
     r.lines.length +
-    ' strings in order. Keep speaker names and {N0} placeholders unchanged. Output {"lines":[...]} with exactly ' +
-    r.lines.length +
-    " translated strings and no other keys."
+    "). Copy placeholders like {N0} verbatim. Do not skip any key or add extra keys. No markdown."
   );
 }
 export function parsed(r: Request, raw: string) {
@@ -108,7 +108,15 @@ export function parsed(r: Request, raw: string) {
       pages: beats.map((_, i) => keyed["p" + (i + 1)]),
     });
   }
-  const reply = translation.parse(obj);
+  const rawLines: unknown = Array.isArray(obj.lines)
+    ? obj.lines
+    : Array.from({ length: r.lines.length }, (_, i) => obj["l" + (i + 1)]);
+  const cleaned = (Array.isArray(rawLines) ? rawLines : []).map((v) =>
+    typeof v === "string"
+      ? v.replace(/\{\s*N\s*(\d+)\s*\}/gi, "{N$1}")
+      : v,
+  );
+  const reply = translation.parse({ lines: cleaned });
   if (reply.lines.length !== r.lines.length)
     throw Error("Translation missing a line");
   r.lines.forEach((s, i) => {

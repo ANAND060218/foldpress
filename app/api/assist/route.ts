@@ -196,7 +196,11 @@ export async function POST(req: Request) {
                 currentPage: payload.context,
               })
             : payload.task === "translate"
-              ? text
+              ? JSON.stringify(
+                  Object.fromEntries(
+                    payload.lines.map((s, i) => ["l" + (i + 1), s]),
+                  ),
+                )
               : JSON.stringify({ story: text });
       const mRes = await fetch(`${config.mantleUrl}/chat/completions`, {
         method: "POST",
