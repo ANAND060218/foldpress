@@ -1,5 +1,5 @@
 const prefix = "foldpress-shell-",
-  name = prefix + "v3";
+  name = prefix + "v4";
 const asset = (u) =>
   u.origin === self.location.origin &&
   (u.pathname.startsWith("/_next/static/") ||

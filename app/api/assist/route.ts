@@ -254,10 +254,24 @@ export async function POST(req: Request) {
           { answer: parsed(payload, rawOut) },
           { headers: { "Cache-Control": "no-store" } },
         );
-      } catch {
+      } catch (e) {
+        const reason =
+          e instanceof z.ZodError
+            ? e.issues[0]?.code +
+              " at " +
+              e.issues[0]?.path
+                .filter(
+                  (x) =>
+                    typeof x === "number" ||
+                    /^(p[1-8]|title|caption|lines|pages|voiceover|layout|alt|bubble)$/.test(
+                      String(x),
+                    ),
+                )
+                .join(".")
+            : "format or alignment";
         return result(
           422,
-          "The model returned an incomplete draft. Nothing was changed.",
+          "Incomplete draft (" + reason + "). Nothing was changed.",
         );
       }
     }

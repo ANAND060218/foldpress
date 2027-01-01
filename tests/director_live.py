@@ -28,7 +28,7 @@ async def run():
    await click(p,'Story Director')
    await p.get_by_label('Story prompt').fill('Two sisters follow a paper kite past the railway station and return home just in time for tea. Use short sentences.')
    story=await generate('Create 8-page preview')
-   if not story:await click(p,'Close')
+   if not story:await click(p,'Reject')
    await click(p,'Translate Book')
    await p.get_by_label('Target language').select_option('es')
    translated=await generate('Preview translation')

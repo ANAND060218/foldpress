@@ -102,3 +102,23 @@ test("Six original loops have bounded PCM, distinct durations and ducking", () =
   assert.equal(duck(0), 0);
   assert(duck(0.7) < 0.2);
 });
+
+test("Numbered Gemma response requires all eight named beats", () => {
+  const input = storyInput.parse({
+    task: "story",
+    language: "en",
+    text: "A kite",
+  });
+  const sample = localStory("A kite", "en");
+  const dict = Object.fromEntries(
+    sample.pages.map((p, i) => ["p" + (i + 1), p]),
+  );
+  assert.deepEqual(
+    parsed(input, JSON.stringify({ title: sample.title, ...dict })),
+    sample,
+  );
+  delete dict.p8;
+  assert.throws(() =>
+    parsed(input, JSON.stringify({ title: sample.title, ...dict })),
+  );
+});
