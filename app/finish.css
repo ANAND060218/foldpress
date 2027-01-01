@@ -627,3 +627,15 @@ a.btn.primary:hover,
   border-color: #1e424c;
   color: #fff;
 }
+
+/* Ensure editor SVG scales to fill the page wrapper div cleanly */
+.surface > div:first-child {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.surface > div:first-child > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
