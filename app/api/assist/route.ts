@@ -6,7 +6,7 @@ import {
 import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { z } from "zod";
-import { checkedAnswer, prompts } from "@/lib/assist";
+import { checkedAnswer, checkedChat, prompts } from "@/lib/assist";
 export const runtime = "nodejs";
 const input = z.discriminatedUnion("task", [
   z
@@ -22,6 +22,22 @@ const input = z.discriminatedUnion("task", [
     .object({
       task: z.enum(["caption", "panels"]),
       text: z.string().trim().min(1).max(400),
+    })
+    .strict(),
+  z
+    .object({
+      task: z.literal("chat"),
+      text: z.string().trim().min(1).max(400),
+      context: z
+        .object({
+          layout: z.number().int().min(0).max(8),
+          size: z.number().min(12).max(50),
+          bend: z.number().min(105).max(430),
+          caption: z.string().max(400),
+          alt: z.string().max(400),
+          title: z.string().max(120).optional(),
+        })
+        .strict(),
     })
     .strict(),
 ]);
@@ -91,9 +107,15 @@ export async function POST(req: Request) {
     content.push({ image: { format: "jpeg", source: { bytes } } });
   }
   content.push({
-    text: text
-      ? JSON.stringify({ story: text })
-      : "Describe the attached page.",
+    text:
+      payload.task === "chat"
+        ? JSON.stringify({
+            instruction: payload.text,
+            currentPage: payload.context,
+          })
+        : text
+          ? JSON.stringify({ story: text })
+          : "Describe the attached page.",
   });
   const { url, key, ceiling, region, modelId } = config;
   try {
@@ -131,11 +153,15 @@ export async function POST(req: Request) {
     );
     if (reply.stopReason !== "end_turn")
       return result(422, "No complete suggestion.");
-    const answer = checkedAnswer(
-      task,
-      reply.output?.message?.content?.[0]?.text || "",
-      text,
-    );
+    const rawOut = reply.output?.message?.content?.[0]?.text || "";
+    if (task === "chat") {
+      const answer = checkedChat(rawOut);
+      return Response.json(
+        { answer },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    const answer = checkedAnswer(task, rawOut, text);
     return Response.json(
       { answer },
       { headers: { "Cache-Control": "no-store" } },

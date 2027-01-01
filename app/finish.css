@@ -406,3 +406,37 @@ audio {
   padding: 7px 10px;
   font-size: 13px;
 }
+
+/* Ask AI chat log inside editor Voice/AI panel */
+.aiChatLog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.chatYou,
+.chatAi {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.chatYou {
+  background: #e9eee8;
+  align-self: flex-end;
+}
+.chatAi {
+  background: #fff4ea;
+  border-left: 3px solid #e94a32;
+}
+.chatYou p,
+.chatAi p {
+  margin: 0;
+}
+.chatAi small {
+  display: block;
+  margin-top: 4px;
+  opacity: 0.75;
+  font-size: 11px;
+}
