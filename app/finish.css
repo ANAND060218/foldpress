@@ -690,3 +690,33 @@ a.btn.danger:hover {
 .stage.Book .stf__wrapper {
   border-radius: 3px;
 }
+
+.bubblePicker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.bubbleTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: #fff9ed;
+  border: 1px solid var(--rule);
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--ink);
+  cursor: pointer;
+}
+.bubbleTile:hover {
+  border-color: #152e35;
+  background: #fff;
+}
+.bubbleTile svg {
+  width: 100%;
+  height: 40px;
+  display: block;
+}

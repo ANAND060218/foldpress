@@ -927,6 +927,49 @@ export function Editor({
                 <MessageCircle />
                 Speech bubble
               </button>
+              <label>
+                Bubble shapes ({styles.length})
+                <div className="bubblePicker">
+                  {styles.map((st) => {
+                    const thumb = drawLayer(
+                      layer("bubble", {
+                        x: 10,
+                        y: 8,
+                        w: 80,
+                        h: st === "circle" ? 64 : 44,
+                        size: 11,
+                        text: "",
+                        style: st,
+                        tailX: 22,
+                        tailY: 62,
+                      }),
+                    );
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        className="bubbleTile"
+                        title={"Add " + st + " bubble"}
+                        onClick={() =>
+                          add(
+                            layer("bubble", {
+                              style: st,
+                              w: st === "circle" ? 185 : st === "heart" ? 230 : 250,
+                              h: st === "circle" ? 150 : st === "heart" ? 150 : 108,
+                            }),
+                          )
+                        }
+                      >
+                        <svg
+                          viewBox="0 0 100 72"
+                          dangerouslySetInnerHTML={{ __html: thumb }}
+                        />
+                        <span>{st[0].toUpperCase() + st.slice(1)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </label>
               {p.layout > 0 ? (
                 caption
               ) : (
