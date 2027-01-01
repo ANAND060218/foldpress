@@ -48,14 +48,14 @@ function result(status: number, message: string) {
   );
 }
 function options() {
-  const mantleUrl = process.env.BEDROCK_MANTLE_BASE_URL?.trim().replace(/\/+$/, "");
-  const mantleModel = process.env.BEDROCK_MANTLE_MODEL?.trim();
-  const mantleKey = process.env.AWS_BEDROCK_API_KEY?.replace(/[\r\n\s]+/g, "");
-  const modelId = process.env.BEDROCK_MODEL_ID?.trim(),
-    region = process.env.BEDROCK_REGION?.trim();
-  const ceiling = Number(process.env.FOLDPRESS_AI_LIMIT?.trim());
-  const url = process.env.NEXT_PUBLIC_CLOUD?.trim(),
-    key = process.env.NEXT_PUBLIC_KEY?.trim();
+  const mantleUrl = process.env.BEDROCK_MANTLE_BASE_URL?.replace(/[^\x21-\x7E]/g, "").replace(/\/+$/, "");
+  const mantleModel = process.env.BEDROCK_MANTLE_MODEL?.replace(/[^\x21-\x7E]/g, "");
+  const mantleKey = process.env.AWS_BEDROCK_API_KEY?.replace(/[^\x21-\x7E]/g, "");
+  const modelId = process.env.BEDROCK_MODEL_ID?.replace(/[^\x21-\x7E]/g, ""),
+    region = process.env.BEDROCK_REGION?.replace(/[^\x21-\x7E]/g, "");
+  const ceiling = Number(process.env.FOLDPRESS_AI_LIMIT?.replace(/[^\d]/g, ""));
+  const url = process.env.NEXT_PUBLIC_CLOUD?.replace(/[^\x21-\x7E]/g, ""),
+    key = process.env.NEXT_PUBLIC_KEY?.replace(/[^\x21-\x7E]/g, "");
   const hasMantle = !!(mantleUrl && mantleModel && mantleKey);
   const hasRuntime = !!(region && modelId);
   if (
