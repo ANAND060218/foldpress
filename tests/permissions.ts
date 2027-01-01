@@ -82,7 +82,11 @@ async function run() {
     ).data?.length,
   );
   const publish = () =>
-    a.c.from("editions").insert({ room }).select("*").single();
+    a.c
+      .from("editions")
+      .insert({ room, visibility: "public" })
+      .select("*")
+      .single();
   assert((await publish()).error);
   for (const u of [a, b]) {
     const up = await u.c

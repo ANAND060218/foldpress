@@ -723,31 +723,27 @@ export function Editor({
                 onPointerUp={up}
               >
                 <div dangerouslySetInnerHTML={{ __html: svg }} />
-                {s &&
-                  !s.locked &&
-                  !s.hidden &&
-                  s.kind !== "pen" &&
-                  !draft && (
-                    <div
-                      className="layerBox"
-                      style={{
-                        left: `${(s.x / W) * 100}%`,
-                        top: `${(s.y / H) * 100}%`,
-                        width: `${(s.w / W) * 100}%`,
-                        height: `${(s.h / H) * 100}%`,
-                        pointerEvents: "none",
-                      }}
-                    >
-                      <button
-                        type="button"
-                        data-resize="1"
-                        className="resizeHandle"
-                        aria-label="Drag to resize layer"
-                        title="Drag to resize"
-                        style={{ pointerEvents: "auto" }}
-                      />
-                    </div>
-                  )}
+                {s && !s.locked && !s.hidden && s.kind !== "pen" && !draft && (
+                  <div
+                    className="layerBox"
+                    style={{
+                      left: `${(s.x / W) * 100}%`,
+                      top: `${(s.y / H) * 100}%`,
+                      width: `${(s.w / W) * 100}%`,
+                      height: `${(s.h / H) * 100}%`,
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      data-resize="1"
+                      className="resizeHandle"
+                      aria-label="Drag to resize layer"
+                      title="Drag to resize"
+                      style={{ pointerEvents: "auto" }}
+                    />
+                  </div>
+                )}
                 {inlineEdit &&
                   s &&
                   !s.locked &&
@@ -1135,7 +1131,9 @@ export function Editor({
               </label>
               {s && s.kind === "photo" && s.src && (
                 <>
-                  <small className="eyebrow">Convert selected photo style</small>
+                  <small className="eyebrow">
+                    Convert selected photo style
+                  </small>
                   <div className="styleGrid">
                     {finishes.map((look) => (
                       <button
@@ -1146,7 +1144,9 @@ export function Editor({
                           try {
                             const nextSrc = await styleDataUrl(s.src!, look);
                             edit({ src: nextSrc });
-                            notify(`Applied "${look}" style to selected photo.`);
+                            notify(
+                              `Applied "${look}" style to selected photo.`,
+                            );
                           } catch (e) {
                             notify(err(e));
                           } finally {
@@ -1334,6 +1334,7 @@ export function Editor({
           )}
           {panel === "Ask AI" && (
             <AiPanel
+              replaceBook={remote ? undefined : change}
               p={p}
               book={book}
               index={pos}

@@ -272,6 +272,27 @@ export const pageSchema = z
     font: z.enum(["serif", "sans-serif", "cursive", "monospace"]),
     paper: color.optional(),
     voice: audioData.optional(),
+    voiceover: z.string().max(400).optional(),
+    tracks: z
+      .partialRecord(
+        z.enum(["en", "hi", "te", "ta", "es"]),
+        z
+          .object({
+            title: z.string().max(64).optional(),
+            text: z.string().max(500).optional(),
+            alt: z.string().max(400).optional(),
+            voiceover: z.string().max(400).optional(),
+            layers: z
+              .array(
+                z
+                  .object({ id: z.string().max(80), text: z.string().max(400) })
+                  .strict(),
+              )
+              .max(200),
+          })
+          .strict(),
+      )
+      .optional(),
     thread: z
       .array(z.tuple([z.number().min(0).max(420), z.number().min(0).max(594)]))
       .min(1)

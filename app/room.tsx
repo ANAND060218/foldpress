@@ -10,6 +10,8 @@ import {
   Printer,
   RefreshCw,
 } from "lucide-react";
+import { History, BoardSettings, PublishOptions } from "./boardTools";
+import { defaultRelease } from "@/lib/shelf";
 import * as api from "@/lib/cloud";
 import { anchors, cloneBook, type Book } from "@/lib/book";
 import { go } from "@/lib/storage";
@@ -44,6 +46,18 @@ export function RoomView({
     }, 100);
     return () => clearInterval(handle);
   }, [clock]);
+  const [opts, options] = useState(defaultRelease),
+    [history, view] = useState<api.Leaf>(),
+    [pen, alias] = useState("Member");
+  useEffect(() => {
+    api
+      .mySettings()
+      .then((s) => {
+        alias(s.display_name || "Member");
+        options((o) => ({ ...o, allow_remixes: s.allow_remixes_default }));
+      })
+      .catch(() => {});
+  }, []);
   const [voice, clip] = useState("");
   const [proposal, review] = useState<{
     pos: number;
@@ -154,7 +168,7 @@ export function RoomView({
   const discussion = (
     <div className="discussion">
       <h3>Issue room</h3>
-      <p className="muted">Private · Refreshes while open</p>
+      <p className="muted">Room members · Posting as {pen}</p>
       <details>
         <summary>Suggest a change</summary>
         <p>
@@ -241,7 +255,7 @@ export function RoomView({
                 id,
                 at ? pos : null,
                 body.trim() || "Voice note",
-                user.name || "Member",
+                pen,
                 voice || undefined,
               );
               type("");
@@ -276,7 +290,7 @@ export function RoomView({
   );
   return (
     <>
-      <Call room={id} name={user.name || "Member"} notify={notify} />
+      <Call room={id} name={pen} notify={notify} />
       {editing ? (
         <Editor
           user={user}
@@ -345,6 +359,14 @@ export function RoomView({
               <span className="eyebrow">
                 Collaboration · {count} / 8 approved
               </span>
+              {host && (
+                <BoardSettings
+                  key={room.id + room.is_open + room.prompt + room.one_slot}
+                  room={room}
+                  run={run}
+                />
+              )}
+              {room.prompt && <p>{room.prompt}</p>}
               <h1>{blind ? "Blind Relay" : "Issue board"}</h1>
               {blind && (
                 <p role="status">
@@ -435,19 +457,75 @@ export function RoomView({
                   <span>Assigned to another artist</span>
                 )}
               </div>
+              {mine && <button onClick={() => view(row)}>Page history</button>}
+              {history && (
+                <History
+                  row={history}
+                  room={id}
+                  book={b}
+                  close={() => view(undefined)}
+                  done={() => {
+                    view(undefined);
+                    void refresh();
+                  }}
+                />
+              )}
+              {room.review_required && (
+                <div className="sizeCard">
+                  <strong>
+                    Host review · {pages.filter((x) => x.host_ok).length}/8
+                  </strong>
+                  {row.host_ok ? (
+                    " · Reviewed"
+                  ) : host && row.approved && !veiled ? (
+                    <button
+                      disabled={busy}
+                      onClick={() => run(() => api.moderate(id, row, false))}
+                    >
+                      Approve page {pos + 1} as host
+                    </button>
+                  ) : (
+                    " · Pending"
+                  )}
+                  {host && row.artist && !mine && (
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Archive this artist's page and reopen this slot?",
+                          )
+                        )
+                          run(() => api.moderate(id, row, true));
+                      }}
+                    >
+                      Archive &amp; release slot
+                    </button>
+                  )}
+                </div>
+              )}
+              {host && <PublishOptions value={opts} set={options} />}
               {host && (
                 <div className="row host">
                   <button
-                    disabled={veiled || count !== 8 || busy}
+                    disabled={
+                      veiled ||
+                      count !== 8 ||
+                      busy ||
+                      (room.review_required && pages.some((x) => !x.host_ok))
+                    }
                     className="primary"
                     onClick={() => {
                       if (
                         confirm(
-                          "Publish all eight pages, visible layers and narration? Anyone can read and download the edition.",
+                          (opts.visibility === "public"
+                            ? "Publish on the public shelf? "
+                            : "Create an unlisted link? ") +
+                            "Anyone with access can read the pages, credits and narration.",
                         )
                       )
                         run(async () =>
-                          share("edition/" + (await api.release(id))),
+                          share("edition/" + (await api.release(id, opts))),
                         );
                     }}
                   >

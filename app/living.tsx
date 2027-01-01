@@ -1,13 +1,20 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { type Book } from "../lib/book";
+import { moods, type Mood } from "@/lib/music";
+import { Recorder } from "./audio";
 import { codec, living } from "../lib/living";
 import { download } from "../lib/storage";
 export function Living({ book, link }: { book: Book; link: string }) {
+  const [mood, pick] = useState<Mood | "">(""),
+    [volume, level] = useState(30),
+    [duck, auto] = useState(true);
+  const [takes, take] = useState<Record<number, string>>({});
   const [subs, set] = useState(() =>
     book.pages.map(
-      (p,i) =>
-        (i===0 && !p.layout ? book.title : p.text) ||
+      (p, i) =>
+        p.voiceover ||
+        (i === 0 && !p.layout ? book.title : p.text) ||
         p.layers
           .filter(
             (l) => !l.hidden && (l.kind === "bubble" || l.kind === "text"),
@@ -24,7 +31,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
     [error, warn] = useState("");
   const ref = useRef<AbortController | null>(null);
   const voice =
-    book.pages.some((p) => p.voice) ||
+    book.pages.some((p, i) => p.voice || takes[i]) ||
     (book.id === "home" && location.hash === "#read/home");
   useEffect(() => () => ref.current?.abort(), []);
   return (
@@ -58,6 +65,67 @@ export function Living({ book, link }: { book: Book; link: string }) {
             <option>Slide</option>
           </select>
         </label>
+        <label>
+          Music mood
+          <select
+            value={mood}
+            onChange={(e) => pick(e.target.value as Mood | "")}
+          >
+            <option value="">No music</option>
+            {moods.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        </label>
+        {mood && (
+          <>
+            <label>
+              Music volume · {volume}%
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={volume}
+                onChange={(e) => level(+e.target.value)}
+              />
+            </label>
+            <label className="tick">
+              <input
+                type="checkbox"
+                checked={duck}
+                onChange={(e) => auto(e.target.checked)}
+              />
+              Lower music during narration
+            </label>
+          </>
+        )}
+        <details>
+          <summary>Record voiceover</summary>
+          <p>
+            These takes apply to this video only. Save permanent takes in Voice.
+          </p>
+          {book.pages.map((p, i) => (
+            <div className="sizeCard" key={i}>
+              <p>
+                {i + 1} · {p.voiceover || p.text}
+              </p>
+              {takes[i] ? (
+                <>
+                  <audio controls src={takes[i]} />
+                  <button onClick={() => take({ ...takes, [i]: "" })}>
+                    Remove take
+                  </button>
+                </>
+              ) : (
+                <Recorder
+                  label={"Record page " + (i + 1)}
+                  accept={(v) => take({ ...takes, [i]: v })}
+                  notify={warn}
+                />
+              )}
+            </div>
+          ))}
+        </details>
         {voice ? (
           <label className="tick">
             <input
@@ -68,7 +136,10 @@ export function Living({ book, link }: { book: Book; link: string }) {
             Include narration and extend pages to fit
           </label>
         ) : (
-          <p>Silent. Add page recordings in Voice to include narration.</p>
+          <p>
+            No narration yet. Record a take above or add a page recording in
+            Voice.
+          </p>
         )}
         <details>
           <summary>Review subtitles</summary>
@@ -86,7 +157,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
             </label>
           ))}
         </details>
-        {codec(audio && voice) ? (
+        {codec((audio && voice) || !!mood) ? (
           <button
             className="primary wide"
             onClick={async () => {
@@ -98,9 +169,17 @@ export function Living({ book, link }: { book: Book; link: string }) {
               try {
                 captions(
                   await living(
-                    book,
+                    {
+                      ...book,
+                      pages: book.pages.map((p, i) =>
+                        takes[i] ? { ...p, voice: takes[i] } : p,
+                      ),
+                    },
                     {
                       audio,
+                      mood: mood || undefined,
+                      volume: volume / 100,
+                      duck,
                       seconds,
                       subs,
                       transition: slide ? "slide" : "fade",

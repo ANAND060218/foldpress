@@ -72,7 +72,11 @@ async function run() {
     assert(!JSON.stringify(raw.data).includes("Private"));
   }
   const release = () =>
-    a.c.from("editions").insert({ room }).select("id").single();
+    a.c
+      .from("editions")
+      .insert({ room, visibility: "public" })
+      .select("id")
+      .single();
   assert((await release()).error);
   console.log(
     "Blind relay at 7 approvals: owner and guest each received only their four artworks. Board clean. Stale saves blocked.",

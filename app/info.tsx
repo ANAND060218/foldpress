@@ -1,6 +1,12 @@
 "use client";
 import React from "react";
-import { ArrowLeft, ShieldCheck, BookOpen, HelpCircle, FileText } from "lucide-react";
+import {
+  ArrowLeft,
+  ShieldCheck,
+  BookOpen,
+  HelpCircle,
+  FileText,
+} from "lucide-react";
 
 const sections = {
   about: {
@@ -18,7 +24,9 @@ const sections = {
           <li>Unfolded 8-page connected sheet with guided folding tutorial</li>
           <li>Millimeter-accurate printable A4 PDF booklet</li>
           <li>Narrated 9:16 vertical video with subtitles &amp; QR end card</li>
-          <li>Collaborative rooms with private Blind Relay &amp; creator approvals</li>
+          <li>
+            Collaborative rooms with private Blind Relay &amp; creator approvals
+          </li>
         </ul>
         <h3>Built for privacy and creators</h3>
         <p>
@@ -35,38 +43,79 @@ const sections = {
     icon: ShieldCheck,
     body: (
       <>
-        <p className="muted">Last updated: January 1, 2027</p>
-        <h3>1. What stays in your browser</h3>
-        <p>
-          Local drafts, drawing layers, photo-comic crops, and temporary exports
-          are stored on your device (browser storage / IndexedDB). Photo-to-comic
-          filtering and PDF/video rendering run client-side in your browser —
-          unshared photos are not uploaded to external AI services.
+        <p className="muted">
+          Updated January 1, 2027 · Applies to the FoldPress studio, shelf,
+          reader and rooms.
         </p>
-        <h3>2. Account &amp; Google sign-in data</h3>
+        <h3>Drafts and devices</h3>
         <p>
-          If you choose to sign in with email or Google OAuth, FoldPress stores
-          only basic identity details (name, email address, and optional profile
-          photo URL returned by Google) inside AWS Amplify Gen 3 authentication.
-          Your Google profile photo is shown only inside your own header and
-          account menu — it is never embedded into public books, PDFs, or shared
-          rooms.
+          Projects, photos and voice takes you save locally live in this
+          browser’s IndexedDB. Signing out leaves them here. Other people using
+          this browser profile may see them. My studio lets you delete drafts.
+          Back up before clearing site data or changing devices. The offline
+          cache stores the app shell and static assets. Install only on a device
+          you trust.
         </p>
-        <h3>3. Collaborative rooms &amp; published editions</h3>
+        <h3>Accounts and pen names</h3>
         <p>
-          Shared pages, chat messages, and private voice notes inside a room are
-          isolated by PostgreSQL Row-Level Security (RLS) so only invited room
-          members can access them. Only an approved 8-page snapshot becomes
-          publicly readable at its edition link, and the host can withdraw an
-          edition at any time.
+          Amplify Auth handles email sign-in and Google login. Google can
+          provide an account ID, email, display name and profile image URL. We
+          use these to identify your account and show your avatar to you.
+          Loading that image contacts Google. We do not show your account email
+          on the shelf. Your creator profile is private by default. Only if you
+          publish it can visitors see your handle, pen name, bio, badges and
+          public contributions. Showing your photo and like total each require
+          separate settings. Hiding the total leaves individual story counts
+          visible.
         </p>
-        <h3>4. Deletion &amp; contact</h3>
+        <h3>Sharing and storage</h3>
         <p>
-          You can delete local drafts from <strong>My studio</strong>, remove
-          room notes you posted, withdraw published editions as host, and sign
-          out anytime. For account deletion requests or abuse reports, use the
-          support contact listed on the Google OAuth consent screen for this
-          app.
+          AWS Amplify Gen 3 PostgreSQL stores room memberships, artwork, inline
+          images, recordings, messages, invitations, publication snapshots,
+          likes, profiles, requests and recent revisions. Private links are
+          unlisted. Anyone with one can read and copy the edition. Public
+          editions also appear on the shelf. Approved page credits and narration
+          can be public even when your profile is private. Never put a personal
+          address in your artwork, credit or bio. A public story can be remixed
+          if the host allows it. Likes require an account. Remix counts measure
+          actions, not unique readers.
+        </p>
+        <p>
+          Open boards expose their prompt and vacant slots. Claiming requires
+          sign-in and gives the artist room access, including previous chat.
+          Some boards limit each person to one page. Artists approve their own
+          pages. On community boards the host must review all eight too. Blind
+          Relay hides fellow artists’ drawings until all pages are approved.
+          Voice notes are saved. Live calls use direct WebRTC connections, which
+          may share network information with peers. The service exchanges
+          connection details and does not record calls.
+        </p>
+        <h3>AI and speech</h3>
+        <p>
+          Cloud suggestions run only when you request them in Ask AI or the
+          Voice story tools. Amazon Bedrock Mantle uses google.gemma-3-4b-it on
+          this preview. Depending on the tool, the request contains a prompt and
+          page context, selected text, a visible page image for description or
+          visible story text for translation. Never include sensitive material.
+          FoldPress records usage slots separately from drafts. Your private
+          messages and login details are outside the story input. Local
+          templates and filters run in your browser. Dictation and synthetic
+          voices may use a browser provider’s servers.
+        </p>
+        <h3>Control your data</h3>
+        <p>
+          Withdraw a release to remove its live reader. Copies, recordings or
+          remixes already saved by others can remain. Rooms and private records
+          persist until removed. Up to five earlier saves per artist and page
+          are retained. In <a href="/#settings">Settings</a>, back up your data,
+          hide your profile or submit a private deletion or access request.
+          Requests are reviewed manually by the project operator. Deletion is
+          not automatic. If locked out, use the support contact on the Google
+          consent screen. You can also{" "}
+          <a href="https://myaccount.google.com/connections" rel="noreferrer">
+            disconnect Google
+          </a>{" "}
+          separately.
         </p>
       </>
     ),
@@ -76,24 +125,41 @@ const sections = {
     icon: FileText,
     body: (
       <>
-        <p className="muted">Last updated: January 1, 2027</p>
-        <h3>Your content stays yours</h3>
+        <h3>Your work and permissions</h3>
         <p>
-          You retain full ownership of every drawing, photograph, script, and
-          voice recording you create or upload in FoldPress. Only upload content
-          you have permission to share and publish.
+          You retain your rights. Share only original work or material you have
+          permission to use, including art, photographs, names and voices. By
+          sharing, you permit FoldPress to store and display your work as
+          selected. A public release may include everyone’s visible art,
+          narration, translations and page credits. Obtain each contributor’s
+          permission for the selected distribution before publishing. When
+          remixing is enabled, you permit readers to adapt that edition in
+          FoldPress. Respect attribution and third-party rights.
         </p>
-        <h3>Acceptable use</h3>
+        <h3>Community boards and responsible content</h3>
         <p>
-          Do not upload unlawful, abusive, infringing, or harmful material, and
-          do not attempt to access another contributor&apos;s private room or
-          bypass approval controls.
+          Sign in to claim a vacant slot. Follow board prompts, respect the
+          one-page limit where enabled and keep other people’s work private
+          until approved. No harassment, hateful, harmful, infringing,
+          exploitative or non-consensual content. Do not impersonate others,
+          publish private details, vandalise boards or manipulate likes. Review
+          AI suggestions and translations for accuracy and rights.
         </p>
-        <h3>Availability &amp; backups</h3>
         <p>
-          FoldPress is provided &ldquo;as is&rdquo; on the AWS Amplify Basic
-          preview environment. Always download a project JSON backup or printed
-          PDF for work you want to keep permanently.
+          Artists approve each page before release. Hosts must also review all
+          eight pages on community boards. Hosts can archive a bad slot. Authors
+          can remove their notes. Hosts and current contributors can withdraw
+          editions in the room.{" "}
+          <a href="/#settings/report">Send a private report</a> with the edition
+          link or board prompt. Avoid confidential content and invitation links.
+          Requests are queued for manual review.
+        </p>
+        <h3>Access and backups</h3>
+        <p>
+          Book, print and video choices determine which tools readers see. They
+          cannot prevent screenshots or copying. Unlisted links can be
+          forwarded. Browser features and preview availability vary. Keep local
+          backups of important work.
         </p>
       </>
     ),
@@ -144,7 +210,7 @@ export function InfoPage({ page }: { page: InfoKey }) {
   return (
     <main className="shell infoPage">
       <div className="bar">
-        <a className="bare" href="#home">
+        <a className="bare" href="/">
           <ArrowLeft />
           Back to FoldPress
         </a>

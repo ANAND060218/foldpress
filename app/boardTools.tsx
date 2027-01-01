@@ -1,0 +1,229 @@
+"use client";
+import { useState, useEffect } from "react";
+import * as api from "@/lib/cloud";
+import { modes, tags, type Publish } from "@/lib/shelf";
+import { Art, Dialog, err } from "./ui";
+import { type Book } from "@/lib/book";
+export function BoardSettings({
+  room,
+  run,
+}: {
+  room: api.Room;
+  run: (f: () => Promise<unknown>) => void;
+}) {
+  const [prompt, set] = useState(room.prompt),
+    [open, toggle] = useState(room.is_open),
+    [one, limit] = useState(room.one_slot);
+  return (
+    <details className="sizeCard">
+      <summary>
+        Board settings ·{" "}
+        {room.is_open ? "Open Community Board" : "Invite-only friends"}
+      </summary>
+      <label>
+        Access
+        <select
+          aria-label="Access"
+          value={open ? "open" : "friends"}
+          onChange={(e) => toggle(e.target.value === "open")}
+        >
+          <option value="friends">Invite-only friends</option>
+          <option value="open">Open Community Board</option>
+        </select>
+      </label>
+      {open && (
+        <label>
+          Public theme prompt
+          <input
+            maxLength={140}
+            value={prompt}
+            onChange={(e) => set(e.target.value)}
+            placeholder="A view from our windows"
+          />
+        </label>
+      )}
+      <label className="tick">
+        <input
+          type="checkbox"
+          checked={one}
+          onChange={(e) => limit(e.target.checked)}
+        />
+        One page per person
+      </label>
+      <p>
+        Opening allows anyone signed in to claim a free slot and join the room,
+        including existing chat and shared artwork. Host review stays required.
+        Closing resets all invite links and guest access.
+      </p>
+      <button
+        disabled={open && (!prompt.trim() || prompt.includes("@"))}
+        onClick={() => {
+          if (
+            open &&
+            !room.is_open &&
+            !confirm("Allow new artists to see existing room history and chat?")
+          )
+            return;
+          if (
+            !open &&
+            room.is_open &&
+            !confirm(
+              "Close and reset all guest passes? Existing claims stay assigned.",
+            )
+          )
+            return;
+          run(() => api.settings(room.id, prompt.trim(), open, one));
+        }}
+      >
+        Save board settings
+      </button>
+    </details>
+  );
+}
+export function PublishOptions({
+  value,
+  set,
+}: {
+  value: Publish;
+  set: (p: Publish) => void;
+}) {
+  return (
+    <div className="releaseOpts">
+      <label>
+        Visibility
+        <select
+          aria-label="Visibility"
+          value={value.visibility}
+          onChange={(e) =>
+            set({
+              ...value,
+              visibility: e.target.value as Publish["visibility"],
+            })
+          }
+        >
+          <option value="unlisted">Private link · unlisted</option>
+          <option value="public">Public Shelf</option>
+        </select>
+      </label>
+      <label>
+        Share format
+        <select
+          aria-label="Share format"
+          value={value.share_mode}
+          onChange={(e) =>
+            set({
+              ...value,
+              share_mode: e.target.value as Publish["share_mode"],
+            })
+          }
+        >
+          {Object.entries(modes).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Theme
+        <select
+          value={value.theme_tag}
+          onChange={(e) =>
+            set({ ...value, theme_tag: e.target.value as Publish["theme_tag"] })
+          }
+        >
+          {tags.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </label>
+      {value.visibility === "public" && (
+        <label className="tick">
+          <input
+            type="checkbox"
+            checked={value.allow_remixes}
+            onChange={(e) => set({ ...value, allow_remixes: e.target.checked })}
+          />
+          Allow remix
+        </label>
+      )}
+      <p>
+        Anyone with a link can read. Public stories also appear on the shelf.
+        Check every credit, translation and recording. Share formats control the
+        tools shown to readers.
+      </p>
+    </div>
+  );
+}
+export function History({
+  book,
+  row,
+  room,
+  close,
+  done,
+}: {
+  book: Book;
+  row: api.Leaf;
+  room: string;
+  close: () => void;
+  done: () => void;
+}) {
+  const [versions, list] = useState<api.Version[]>([]),
+    [msg, set] = useState("Loading…"),
+    [busy, wait] = useState(false);
+  useEffect(() => {
+    api
+      .history(room, row.pos)
+      .then((v) => {
+        list(v);
+        set(v.length ? "" : "No earlier saves yet.");
+      })
+      .catch((e) => set(err(e)));
+  }, [room, row.pos]);
+  return (
+    <Dialog title={"Page history · " + (row.pos + 1)} close={close}>
+      <p>
+        Last five earlier saves by you. Restoring creates a new revision and
+        resets approvals.
+      </p>
+      <p role="status">{msg}</p>
+      {versions.map((v) => (
+        <div key={v.id} className="version">
+          <Art
+            book={{
+              ...book,
+              pages: book.pages.map((p, i) => (i === row.pos ? v.content : p)),
+            }}
+            i={row.pos}
+          />
+          <div>
+            <p>{new Date(v.saved_at).toLocaleString()}</p>
+            <button
+              disabled={busy}
+              onClick={async () => {
+                if (!confirm("Restore this version?")) return;
+                wait(true);
+                try {
+                  if (book.relay === "blind")
+                    await api.saveBlind(room, row, v.content);
+                  else
+                    await api.changePage(room, row, {
+                      content: v.content,
+                      approved: false,
+                    });
+                  done();
+                } catch (e) {
+                  set(err(e));
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              Restore revision
+            </button>
+          </div>
+        </div>
+      ))}
+    </Dialog>
+  );
+}

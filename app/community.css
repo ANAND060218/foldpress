@@ -1,0 +1,357 @@
+.community {
+  padding: 30px 0 90px;
+}
+.community p,
+.sizeCard p,
+.releaseOpts p {
+  margin: 10px 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.community h1 {
+  margin: 7px 0 14px;
+}
+.community h2 {
+  font-size: 32px;
+  margin: 8px 0 16px;
+}
+.community small,
+.picks small {
+  font:
+    12px/1.5 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.community a:hover,
+.credits a,
+.dialogBody p a:not(.btn),
+.infoBody a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.picks,
+.stories {
+  display: grid;
+  gap: 18px;
+  margin: 28px 0;
+}
+.picks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.picks > a,
+.picks > button,
+.profileHead {
+  padding: 23px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid #142e321a;
+  background: #ffe2c5;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.picks > a + a {
+  background: var(--mint);
+}
+.picks > button {
+  background: var(--ink);
+  color: var(--paper);
+}
+.picks strong {
+  font: 600 22px/1.15 var(--display);
+}
+.picks span {
+  font-size: 14px;
+}
+.stories {
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+}
+.stories article,
+.prefs section,
+.prefs form,
+.sizeCard,
+.releaseOpts {
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: #fffdf7;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.stories article {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stories article > .row {
+  margin-top: auto;
+}
+.stories article .art {
+  border-radius: 7px;
+  box-shadow: 0 5px 15px #18383814;
+  max-width: 215px;
+  margin: 4px auto 22px;
+  transition: transform 0.2s;
+}
+.stories article a:hover .art {
+  transform: translateY(-3px);
+}
+.stories h3 {
+  margin: 6px 0 0;
+}
+.stories details {
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+.community select,
+.modes select {
+  width: auto;
+  max-width: 100%;
+}
+.community summary,
+.sizeCard summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.prefs {
+  max-width: min(760px, 92vw);
+}
+.prefs form,
+.prefs section,
+.profileHead {
+  margin: 20px auto;
+  padding: clamp(16px, 3vw, 35px);
+}
+.prefs label {
+  display: block;
+  margin: 12px 0;
+}
+.prefs button {
+  margin-top: 10px;
+}
+.prefs input[type="checkbox"] {
+  width: auto;
+}
+.sizeCard {
+  margin: 12px 0;
+}
+.releaseOpts {
+  margin: 16px 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.releaseOpts p {
+  grid-column: 1/-1;
+}
+.releaseOpts label {
+  margin: 0;
+}
+.reviewPages,
+.credits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.credits {
+  padding-left: 24px;
+  column-gap: 28px;
+  overflow-wrap: anywhere;
+}
+.version {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.version .art {
+  width: 130px;
+}
+.profileHead img {
+  border-radius: 50%;
+}
+.profileHead {
+  background: var(--mint);
+}
+.medal {
+  background: var(--paper);
+  border-radius: 18px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.byline {
+  font-size: 12px;
+  padding: 4px 10px;
+}
+.directorButtons {
+  display: flex;
+  gap: 4px;
+}
+.directorButtons button {
+  font-size: 12px;
+  flex: 1;
+  padding: 6px;
+}
+.accountName {
+  max-width: 125px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.offlineFlag {
+  position: fixed;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-weight: bold;
+  z-index: 80;
+  padding: 6px 16px;
+  border-radius: 20px;
+  background: #ffe2c5;
+  pointer-events: none;
+}
+.googleLogin {
+  border: 0;
+  background: transparent;
+  padding: 3px;
+}
+.googleLogin:hover {
+  background: var(--mint);
+}
+.top nav {
+  gap: 18px;
+}
+.sizeCard audio {
+  width: 100%;
+}
+.community .row {
+  flex-wrap: wrap;
+}
+.reader .modes {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.reader .modes select {
+  font-size: 13px;
+  padding: 6px;
+}
+.reader .bar {
+  min-width: 0;
+}
+.reader .bar strong {
+  min-width: 0;
+}
+.reviewPages small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+  .top .accountName {
+    display: none;
+  }
+  .top {
+    gap: 10px;
+  }
+  .top nav {
+    gap: 12px;
+  }
+  .picks {
+    gap: 8px;
+  }
+  .picks > a,
+  .picks > button {
+    padding: 15px;
+  }
+}
+@media (max-width: 740px) {
+  .picks {
+    grid-template-columns: 1fr;
+  }
+  .picks > a,
+  .picks > button {
+    gap: 5px;
+  }
+  .picks h3,
+  .picks strong {
+    font-size: 20px;
+  }
+  .community select {
+    max-width: 150px;
+    font-size: 14px;
+    padding: 7px;
+  }
+  .community .row {
+    gap: 6px;
+  }
+  .top nav {
+    gap: 12px;
+  }
+  .top nav a {
+    font-size: 13px;
+  }
+  .top nav svg {
+    max-width: 15px;
+  }
+  .community {
+    padding-top: 12px;
+  }
+  .reader .bar .row {
+    gap: 3px;
+  }
+  .reader .bar button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .reader .modes button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .credits {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 365px) {
+  .top nav {
+    gap: 5px;
+  }
+  .top nav svg {
+    display: none;
+  }
+  .top .brand {
+    font-size: 21px;
+  }
+  .top .primary {
+    padding: 7px 9px;
+  }
+}
+.community a.btn.primary {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.community a.btn.primary:hover {
+  background: #315955;
+}
+.dialogBody .googleLogin img {
+  display: block;
+  max-width: none;
+}
+.credits a {
+  color: #184948;
+}
+.profileHead h1 {
+  overflow-wrap: anywhere;
+}
+.reviewPages div {
+  min-width: 0;
+}
+.community .stories button[aria-pressed="true"] {
+  color: white;
+  background: #af331c;
+}

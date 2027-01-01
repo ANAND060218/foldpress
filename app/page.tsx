@@ -38,17 +38,15 @@ import { Reader } from "./reader";
 import { Editor } from "./editor";
 import { RoomView } from "./room";
 import { Dialog, Art, Brand, err } from "./ui";
+import { Shelf } from "./shelf";
+import { Personal, CreatorPage, StudioStorage } from "./profiles";
 import { InfoPage, type InfoKey } from "./info";
-function UserAvatar({
-  user,
-  size = 24,
-}: {
-  user: cloud.User;
-  size?: number;
-}) {
+function UserAvatar({ user, size = 24 }: { user: cloud.User; size?: number }) {
   const [broken, setBroken] = useState(false);
   const src =
-    !broken && user.image && /^https:\/\//i.test(user.image)
+    !broken &&
+    user.image &&
+    /^https:\/\/lh\d+\.googleusercontent\.com\//i.test(user.image)
       ? user.image
       : null;
   if (src) {
@@ -86,7 +84,7 @@ export default function App() {
     [creating, create] = useState(false),
     [notice, show] = useState(""),
     [rooms, roomsTo] = useState<cloud.Room[]>([]),
-    [remote, remoteTo] = useState<Book>(),
+    [remote, remoteTo] = useState<cloud.Edition>(),
     [fail, failure] = useState("");
   const [tab, id] = route.split("/");
   useEffect(() => {
@@ -131,7 +129,7 @@ export default function App() {
         .catch((e) => show(err(e)));
     if (tab === "edition")
       cloud
-        .read(id)
+        .readEdition(id)
         .then((r) => live && remoteTo(r))
         .catch(() =>
           failure("This edition is unavailable or has been withdrawn."),
@@ -162,7 +160,9 @@ export default function App() {
     }
   };
   const item =
-    tab === "edition" ? remote : [...samples, ...list].find((b) => b.id === id);
+    tab === "edition"
+      ? remote?.book
+      : [...samples, ...list].find((b) => b.id === id);
   const full = ["edit", "read", "edition", "room"].includes(tab);
   return (
     <>
@@ -173,6 +173,10 @@ export default function App() {
             <a href="#" className={!tab ? "active" : ""}>
               <Compass />
               Discover
+            </a>
+            <a href="#shelf" className={tab === "shelf" ? "active" : ""}>
+              <BookMarked />
+              Shelf
             </a>
             <a href="#desk" className={tab === "desk" ? "active" : ""}>
               <FolderOpen />
@@ -187,8 +191,12 @@ export default function App() {
             >
               {user ? (
                 <>
-                  <UserAvatar user={user} size={24} />
-                  {user.name || "Account"}
+                  <UserAvatar key={user.id} user={user} size={24} />
+                  <span className="accountName">
+                    {user.name && !user.name.includes("@")
+                      ? user.name
+                      : "Account"}
+                  </span>
                 </>
               ) : (
                 <>Sign in</>
@@ -209,6 +217,28 @@ export default function App() {
         <main className="loading">Opening FoldPress…</main>
       ) : fail ? (
         <Empty text={fail} />
+      ) : tab === "shelf" ? (
+        <Shelf
+          user={user}
+          login={() => sign(true)}
+          start={start}
+          notify={show}
+        />
+      ) : tab === "profile" ? (
+        <CreatorPage key={id} slug={id} />
+      ) : tab === "settings" ? (
+        user ? (
+          <Personal
+            key={user.id + id}
+            user={user}
+            report={id === "report"}
+            notify={show}
+          />
+        ) : (
+          <Empty text="Sign in for account settings or to make a private request.">
+            <button onClick={() => sign(true)}>Sign in</button>
+          </Empty>
+        )
       ) : tab === "room" && user ? (
         <RoomView key={id} id={id} user={user} notify={show} local={start} />
       ) : tab === "room" || tab === "join" ? (
@@ -233,13 +263,24 @@ export default function App() {
       ) : tab === "edition" || tab === "read" ? (
         item ? (
           <Reader
-            key={item.id}
+            key={route}
+            edition={tab === "edition" ? remote : undefined}
+            intent={route.split("/")[2]}
             book={item}
             back={list.some((d) => d.id === id) ? "edit/" + id : ""}
             remix={
-              samples.some((s) => s.id === id)
-                ? () => start(cloneBook(item))
-                : undefined
+              tab === "edition" &&
+              remote?.visibility === "public" &&
+              remote.allow_remixes
+                ? async () => {
+                    await start(cloneBook(item));
+                    cloud
+                      .countRemix(id)
+                      .catch(() => show("Remix saved. Counting unavailable."));
+                  }
+                : samples.some((s) => s.id === id)
+                  ? () => start(cloneBook(item))
+                  : undefined
             }
             notify={show}
           />
@@ -278,6 +319,7 @@ export default function App() {
             </label>
           </div>
           <h2>On this device</h2>
+          <StudioStorage books={list} />
           <p className="muted">
             Drafts stay in this browser, even when you sign out. Download a
             project for backup.
@@ -348,6 +390,8 @@ export default function App() {
         <footer className="shell row spread">
           <Brand />
           <nav className="footerLinks" aria-label="Information">
+            <a href="#shelf">Community shelf</a>
+            {user && <a href="#settings">Settings</a>}
             <a href="#about">About</a>
             <a href="#help">Help</a>
             <a href="#privacy">Privacy</a>
@@ -687,16 +731,19 @@ function Account({
       {user ? (
         <>
           <div className="row">
-            <UserAvatar user={user} size={44} />
+            <UserAvatar key={user.id} user={user} size={44} />
             <div>
               <strong>{user.name || "Account"}</strong>
               <p className="muted" style={{ margin: 0 }}>
-                {user.email}
+                Signed in
               </p>
             </div>
           </div>
           <p className="muted" style={{ fontSize: 13 }}>
-            Your profile photo is visible only to you.{" "}
+            <a className="btn primary" href="#settings" onClick={close}>
+              Creator settings
+            </a>{" "}
+            Your photo is private unless you opt in.{" "}
             <a href="#privacy" onClick={close}>
               Privacy
             </a>{" "}
@@ -744,10 +791,21 @@ function Account({
             }
           }}
         >
+          <p className="muted">
+            Your account is used for collaboration. Google can share your name,
+            email and photo.{" "}
+            <a href="#privacy" onClick={close}>
+              Privacy
+            </a>{" "}
+            ·{" "}
+            <a href="#terms" onClick={close}>
+              Terms
+            </a>
+          </p>
           {!register && process.env.NEXT_PUBLIC_GOOGLE === "on" && (
             <button
               type="button"
-              className="wide"
+              className="wide googleLogin"
               disabled={busy}
               onClick={async () => {
                 wait(true);
@@ -768,7 +826,12 @@ function Account({
                 }
               }}
             >
-              Continue with Google
+              <img
+                src="/google-sign-in.png"
+                width="180"
+                height="40"
+                alt="Sign in with Google"
+              />
             </button>
           )}
           {register && (

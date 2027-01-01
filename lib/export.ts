@@ -94,6 +94,7 @@ export async function exportBook(
   finish: Finish = "color",
   guides = true,
   link = "",
+  save = true,
 ) {
   if (paper === "Story") {
     const canvas = document.createElement("canvas");
@@ -129,8 +130,8 @@ export async function exportBook(
     }
     const png = await new Promise<Blob | null>((done) => canvas.toBlob(done));
     if (!png) throw Error("PNG could not be encoded.");
-    download(png, b.title + "-story.png");
-    return;
+    if (save) download(png, b.title + "-story.png");
+    return png;
   }
   const { jsPDF } = await import("jspdf");
   const qr = link
@@ -193,5 +194,93 @@ export async function exportBook(
     });
   }
   pdf.setProperties({ title: b.title, author: b.author });
-  download(pdf.output("blob"), b.title + "-" + paper + ".pdf");
+  const result = pdf.output("blob");
+  if (save) download(result, b.title + "-" + paper + ".pdf");
+  return result;
+}
+
+export async function poster(b: Book, link: string) {
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+  const cover = await raster(b, 0, 3, "color");
+  pdf.setFillColor(249, 246, 234);
+  pdf.rect(0, 0, 210, 297, "F");
+  pdf.setFillColor(22, 51, 52);
+  pdf.rect(0, 212, 210, 85, "F");
+  pdf.setTextColor(22, 51, 52);
+  pdf.setFont("times", "bold");
+  pdf.setFontSize(32);
+  pdf.text("FoldPress", 16, 23);
+  pdf.setFont("courier", "bold");
+  pdf.setFontSize(11);
+  pdf.text("POCKET STORIES   /   08", 194, 21, { align: "right" });
+  pdf.setDrawColor(226, 72, 36);
+  pdf.setLineWidth(1);
+  pdf.line(16, 29, 194, 29);
+  pdf.setFillColor(226, 72, 36);
+  pdf.rect(50, 40, 116, 164, "F");
+  pdf.addImage(cover.toDataURL("image/jpeg", 0.96), "JPEG", 47, 37, 116, 164);
+  pdf.setTextColor(255, 249, 226);
+  pdf.setFont("times", "bold");
+  pdf.setFontSize(30);
+  pdf.text(
+    link
+      ? ["Scan to read our", "8-page comic!"]
+      : ["Eight pages.", "One pocket book."],
+    15,
+    244,
+  );
+  pdf.setFontSize(11);
+  pdf.setFont("helvetica", "normal");
+  pdf.text(
+    link
+      ? "Read online with your phone camera."
+      : "Draft proof. Publish to add a reader QR.",
+    15,
+    274,
+  );
+  if (link) {
+    const code = await (
+      await import("qrcode")
+    ).toDataURL(link, {
+      width: 800,
+      margin: 4,
+      errorCorrectionLevel: "M",
+      color: { dark: "#000000", light: "#FFFFFF" },
+    });
+    pdf.addImage(code, "PNG", 134, 223, 62, 62);
+  }
+  pdf.setProperties({ title: b.title + " · Poster", author: b.author });
+  return pdf.output("blob");
+}
+export async function pack(
+  book: Book,
+  finish: Finish,
+  marks: boolean,
+  link: string,
+) {
+  const { zipSync, strToU8 } = await import("fflate");
+  const files: Record<string, Uint8Array> = {
+    "project.json": strToU8(JSON.stringify(book)),
+  };
+  for (const format of ["A4", "Letter", "Reading", "Story"] as const) {
+    const data = await exportBook(book, format, finish, marks, link, false);
+    files[format + (format === "Story" ? ".png" : ".pdf")] = new Uint8Array(
+      await data.arrayBuffer(),
+    );
+  }
+  files[link ? "QR-flyer.pdf" : "Draft-flyer.pdf"] = new Uint8Array(
+    await (await poster(book, link)).arrayBuffer(),
+  );
+  download(
+    new Blob([new Uint8Array(zipSync(files, { level: 0 }))], {
+      type: "application/zip",
+    }),
+    book.title + "-formats.zip",
+  );
 }

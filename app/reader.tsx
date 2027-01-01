@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { langs, localized, type Lang } from "@/lib/director";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
   BookOpen,
   ChevronLeft,
@@ -17,6 +18,9 @@ import {
 } from "lucide-react";
 import type { PageFlip } from "page-flip/dist/js/page-flip.module.js";
 import { accessible, type Book } from "@/lib/book";
+import { Movie, Credits } from "./readerExtras";
+import { Dialog } from "./ui";
+import type { Edition } from "@/lib/cloud";
 import { Fold } from "./fold";
 import { Art, PrintDialog, LinkDialog, err } from "./ui";
 import { pageSVG } from "@/lib/art";
@@ -85,21 +89,39 @@ function Flip({
   return <div className="flipWrap" ref={wrap} />;
 }
 export function Reader({
-  book,
+  book: original,
+  edition,
+  intent,
   back,
   notify,
   remix,
 }: {
   book: Book;
+  edition?: Edition;
+  intent?: string;
   back: string;
   notify: (s: string) => void;
   remix?: () => void;
 }) {
+  const [language, languageTo] = useState<Lang | "">("");
+  const book = useMemo(
+    () => localized(original, language),
+    [original, language],
+  );
+  const availableTracks = Object.keys(original.pages[0].tracks || {}) as Lang[];
+  const printable = !edition || edition.share_mode === "book_print",
+    movie = edition?.share_mode === "book_video";
   const [mode, set] = useState(
       matchMedia("(prefers-reduced-motion:reduce)").matches ? "Page" : "Book",
     ),
     [i, page] = useState(0),
-    [dialog, open] = useState(""),
+    [dialog, open] = useState(
+      intent === "print" && printable
+        ? "print"
+        : intent === "watch" && movie
+          ? "watch"
+          : "",
+    ),
     [playing, play] = useState(false),
     [full, toggle] = useState(false);
   const f = useRef<PageFlip | null>(null),
@@ -182,7 +204,9 @@ export function Reader({
           (accessible(book.pages[n]) || "Page " + (n + 1));
         const utter = new SpeechSynthesisUtterance(line),
           available = synth.getVoices();
-        const lang = /[ఀ-౿]/.test(line) ? "te" : /[ऀ-ॿ]/.test(line) ? "hi" : "en";
+        const lang =
+          language ||
+          (/[ఀ-౿]/.test(line) ? "te" : /[ऀ-ॿ]/.test(line) ? "hi" : "en");
         const selected =
           available.find((v) => v.voiceURI === voice) ||
           available.find((v) => v.lang.startsWith(lang) && v.localService) ||
@@ -285,15 +309,27 @@ export function Reader({
               <Share2 />
             </button>
           )}
-          <button
-            aria-label="Print"
-            onClick={() => {
-              stop();
-              open("print");
-            }}
-          >
-            <Printer />
-          </button>
+          {movie && (
+            <button
+              onClick={() => {
+                stop();
+                open("watch");
+              }}
+            >
+              Watch video
+            </button>
+          )}
+          {printable && (
+            <button
+              aria-label="Print"
+              onClick={() => {
+                stop();
+                open("print");
+              }}
+            >
+              <Printer />
+            </button>
+          )}
           <button
             title="Reading focus"
             onClick={() => {
@@ -309,6 +345,24 @@ export function Reader({
         </div>
       </div>
       <div className="modes row">
+        {!!availableTracks.length && (
+          <select
+            aria-label="Reading language"
+            value={language}
+            onChange={(e) => {
+              stop();
+              languageTo(e.target.value as Lang | "");
+            }}
+          >
+            <option value="">Original</option>
+            {availableTracks.map((k) => (
+              <option key={k} value={k}>
+                {langs[k]}
+              </option>
+            ))}
+          </select>
+        )}
+        {edition && <button onClick={() => open("credits")}>Credits</button>}
         {modes.map((m) => (
           <button
             key={m}
@@ -326,6 +380,7 @@ export function Reader({
       <div className={"stage " + mode}>
         {mode === "Book" && (
           <Flip
+            key={language}
             b={book}
             start={i}
             control={f}
@@ -384,6 +439,16 @@ export function Reader({
               <audio key={i} src={book.pages[i].voice} controls onPlay={stop} />
             </div>
           )}
+          {edition && (
+            <button className="byline" onClick={() => open("credits")}>
+              {i === 7
+                ? "Back cover · All credits"
+                : "Page " +
+                  (i + 1) +
+                  " · " +
+                  (book.pages[i].by || "Contributor")}
+            </button>
+          )}
           <div className="readerControls row">
             {mode !== "Unfold" && (
               <>
@@ -428,9 +493,29 @@ export function Reader({
           </div>
         </>
       )}
-      {dialog === "print" && <PrintDialog book={book} close={() => open("")} />}
+      {edition && dialog === "credits" && (
+        <Dialog title="Page credits" close={() => open("")}>
+          <Credits book={book} />
+          <a href="#settings/report">Report this edition</a>
+        </Dialog>
+      )}
+      {movie && dialog === "watch" && (
+        <Movie book={book} close={() => open("")} />
+      )}
+      {dialog === "print" && printable && (
+        <PrintDialog
+          restricted={!!edition}
+          book={book}
+          close={() => open("")}
+        />
+      )}
       {dialog === "share" && (
-        <LinkDialog url={location.href} close={() => open("")} />
+        <LinkDialog
+          url={
+            edition ? location.origin + "/#edition/" + book.id : location.href
+          }
+          close={() => open("")}
+        />
       )}
     </main>
   );

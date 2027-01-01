@@ -8,9 +8,15 @@ import {
   type ChatReply,
 } from "@/lib/assist";
 import { backend } from "@/lib/cloud";
+import { Director } from "./director";
 import type { Book, Page } from "@/lib/book";
 
-type Msg = { role: "you" | "ai"; text: string; summary?: string; badge?: string };
+type Msg = {
+  role: "you" | "ai";
+  text: string;
+  summary?: string;
+  badge?: string;
+};
 
 const CHIPS = [
   "Switch to poster",
@@ -22,6 +28,7 @@ const CHIPS = [
 ];
 
 export function AiPanel({
+  replaceBook,
   p,
   book,
   index,
@@ -32,6 +39,7 @@ export function AiPanel({
   notify,
 }: {
   p: Page;
+  replaceBook?: (b: Book) => void;
   book: Book;
   index: number;
   signedIn: boolean;
@@ -144,8 +152,7 @@ export function AiPanel({
           fallbackNote = String(data?.message || `HTTP ${res.status}`);
         }
       } catch (e) {
-        fallbackNote =
-          e instanceof Error ? e.message : "Cloud request failed.";
+        fallbackNote = e instanceof Error ? e.message : "Cloud request failed.";
       }
     }
 
@@ -186,6 +193,17 @@ export function AiPanel({
         )}
       </div>
 
+      {replaceBook && (
+        <Director
+          book={book}
+          change={(b) => {
+            discard();
+            replaceBook(b);
+          }}
+          online={cloudOn && signedIn}
+          notify={notify}
+        />
+      )}
       <div className="aiMessages" aria-live="polite">
         {messages.map((m, idx) => (
           <div
@@ -240,11 +258,7 @@ export function AiPanel({
 
       <div className="aiChips">
         {CHIPS.map((chip) => (
-          <button
-            key={chip}
-            disabled={busy}
-            onClick={() => send(chip)}
-          >
+          <button key={chip} disabled={busy} onClick={() => send(chip)}>
             {chip}
           </button>
         ))}

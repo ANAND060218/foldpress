@@ -142,7 +142,11 @@ async function exercise() {
       3,
     );
   const publish = () =>
-    owner.from("editions").insert({ room }).select("id").single();
+    owner
+      .from("editions")
+      .insert({ room, visibility: "public" })
+      .select("id")
+      .single();
   await Promise.all(assigned.slice(0, 7).map((_, i) => approve(i)));
   const early = await publish();
   assert.match(early.error?.message || "", /approval/i);

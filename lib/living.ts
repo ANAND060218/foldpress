@@ -1,10 +1,15 @@
 import type { Book } from "./book";
 import { wrap } from "./art";
 import { raster } from "./export";
+import { score, type Mood } from "./music";
 import { download } from "./storage";
 export type ReelOptions = {
   seconds: number;
   audio: boolean;
+  mood?: Mood;
+  volume?: number;
+  duck?: boolean;
+  preview?: (blob: Blob) => void;
   transition: "slide" | "fade";
   link: string;
   subs: string[];
@@ -66,7 +71,7 @@ export async function living(
           : "")
       : "",
   );
-  const sound = clips.some(Boolean);
+  const sound = clips.some(Boolean) || !!opts.mood;
   const mimeType = codec(sound);
   if (!mimeType)
     throw Error(
@@ -151,6 +156,10 @@ export async function living(
       };
     });
     const duration = total + (qr ? 3 : 0);
+    const music =
+      ac && dest && opts.mood
+        ? score(ac, dest, opts.mood, opts.volume ?? 0.32)
+        : undefined;
     const cap = (v: number) => Math.max(0, Math.min(1, v));
     const words = frames.map((f) =>
       wrap(f.words.replace(/\s+/g, " "), 640, 32, "sans-serif", true),
@@ -233,6 +242,15 @@ export async function living(
       rec.start(1000);
       const start = now();
       paint(0);
+      music?.(
+        start,
+        duration,
+        opts.duck === false
+          ? []
+          : audio.flatMap((a, i) =>
+              a ? [{ at: frames[i].start + 0.32, length: a.duration }] : [],
+            ),
+      );
       if (ac && dest)
         audio.forEach((buf, i) => {
           if (buf) {
@@ -261,10 +279,9 @@ export async function living(
     if (interrupted || !chunks.length)
       throw Error("Export interrupted. Keep the tab visible and retry.");
     const ext = mimeType.includes("mp4") ? "mp4" : "webm";
-    download(
-      new Blob(chunks, { type: "video/" + ext }),
-      "FoldPress-story." + ext,
-    );
+    const movie = new Blob(chunks, { type: "video/" + ext });
+    if (opts.preview) opts.preview(movie);
+    else download(movie, "FoldPress-story." + ext);
     return track;
   } finally {
     clearInterval(timer);

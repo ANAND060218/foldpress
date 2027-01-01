@@ -87,9 +87,11 @@ export function Sheet({
 }
 export function PrintDialog({
   book,
+  restricted,
   close,
 }: {
   book: Book;
+  restricted?: boolean;
   close: () => void;
 }) {
   const [paper, set] = useState<Paper | "Reading" | "Story">("A4"),
@@ -104,7 +106,10 @@ export function PrintDialog({
     location.hash === "#edition/" + book.id ||
     (location.hash === "#read/" + book.id &&
       samples.some((b) => b.id === book.id));
-  const publicURL = location.origin + location.pathname + location.hash;
+  const publicURL =
+    location.origin +
+    location.pathname +
+    location.hash.split("/").slice(0, 2).join("/");
   useEffect(() => {
     let alive = true;
     setProof([]);
@@ -134,7 +139,7 @@ export function PrintDialog({
 
   return (
     <Dialog close={close} title="Print & export">
-      <Living book={book} link={released ? publicURL : ""} />
+      {!restricted && <Living book={book} link={released ? publicURL : ""} />}
       {proof.length === 8 ? (
         paper === "Story" ? (
           <img
@@ -288,36 +293,53 @@ export function PrintDialog({
           ? "Preparing…"
           : "Download " + (paper === "Story" ? "PNG" : "PDF")}
       </button>
-      <button
-        className="wide"
-        disabled={loading}
-        onClick={async () => {
-          wait(true);
-          fail("");
-          try {
-            const { exportBook } = await import("@/lib/export");
-            const { download } = await import("@/lib/storage");
-            const urlForQr = released ? publicURL : "";
-            for (const fmt of ["A4", "Letter", "Reading", "Story"] as const) {
-              await exportBook(book, fmt, finish, marks, urlForQr);
-              await new Promise((r) => setTimeout(r, 250));
+      {released && (
+        <button
+          className="wide"
+          disabled={loading}
+          onClick={async () => {
+            wait(true);
+            try {
+              const { poster } = await import("@/lib/export");
+              const { download } = await import("@/lib/storage");
+              download(
+                await poster(book, publicURL),
+                book.title + "-flyer.pdf",
+              );
+            } catch (e) {
+              fail(err(e));
+            } finally {
+              wait(false);
             }
-            download(
-              new Blob([JSON.stringify(book)], { type: "application/json" }),
-              `${book.title}.json`,
-            );
-          } catch (e) {
-            fail(err(e));
-          } finally {
-            wait(false);
-          }
-        }}
-      >
-        <Download />
-        {loading
-          ? "Exporting all formats…"
-          : "Export all 5 formats (A4 + Letter + PDF + Story PNG + JSON)"}
-      </button>
+          }}
+        >
+          Printable QR poster flyer
+        </button>
+      )}
+      {!restricted && (
+        <button
+          className="wide"
+          disabled={loading}
+          onClick={async () => {
+            wait(true);
+            fail("");
+            try {
+              await (
+                await import("@/lib/export")
+              ).pack(book, finish, marks, released ? publicURL : "");
+            } catch (e) {
+              fail(err(e));
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          <Download />
+          {loading
+            ? "Exporting all formats…"
+            : "Export all formats · 6 files in ZIP"}
+        </button>
+      )}
     </Dialog>
   );
 }
