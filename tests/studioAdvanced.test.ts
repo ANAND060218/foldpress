@@ -19,7 +19,7 @@ test("Independent stamp and callout geometries, validated paint and text", () =>
       }),
     ),
   );
-  assert.equal(new Set(panels).size, 12);
+  assert.equal(new Set(panels).size, 16);
   for (const s of [...panels, ...stampSvg])
     assert(!/NaN|undefined|<script>/.test(s));
 });

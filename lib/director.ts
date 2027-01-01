@@ -176,33 +176,71 @@ export function localStory(seed: string, language: Lang) {
     })),
   };
 }
+function pickArt(text: string, i: number) {
+  const s = text.toLowerCase();
+  if (/heart|love|kind|share|warm|friend|care/.test(s)) return 10; // Heart
+  if (/star|wish|dream|magic|spark|sky/.test(s)) return 9; // Star
+  if (/flower|shell|petal|bloom|garden|rose|jasmine/.test(s)) return 6; // Flower
+  if (/leaf|tree|forest|green|leaf|nature|sand|wave/.test(s)) return 11; // Leaf
+  if (/moon|night|sleep|goodnight|evening/.test(s)) return 4; // Moon
+  if (/sun|sunset|sunrise|light|lamp|bright|gold/.test(s)) return 7; // Light
+  if (/kite|wind|bird|seagull|fly|cloud|boat|sail/.test(s)) return 2; // Kite
+  if (/tea|chai|coffee|cup|drink/.test(s)) return 1; // Chai
+  if (/music|song|tape|melody|sound/.test(s)) return 3; // Tape
+  if (/bike|cycle|ride|road/.test(s)) return 5; // Bike
+  if (/home|house|door|room|window/.test(s)) return 0; // House
+  return [9, 2, 11, 7, 10, 6, 4, 0][i % 8];
+}
+function pickBubbleStyle(bubble: string, caption: string, i: number) {
+  const s = (bubble + " " + caption).toLowerCase();
+  if (/!/.test(bubble) && /careful|wind|wait|hey|wow|run|stop|shout/.test(s))
+    return "shout" as const;
+  if (/love|heart|kind|share|thank|care|you can have/.test(s))
+    return "heart" as const;
+  if (/\?/.test(bubble)) return "thought" as const;
+  if (/wish|dream|goodnight|sleep|secret|whisper|soft|gentle/.test(s))
+    return "cloud" as const;
+  if (i === 0) return "banner" as const;
+  if (i === 7) return "sticky" as const;
+  return (["oval", "speech", "circle", "retro", "sketch", "box"] as const)[
+    i % 6
+  ];
+}
 export function composeStory(book: Book, input: unknown) {
   const d = story.parse(input);
   return bookSchema.parse({
     ...book,
     title: d.title,
-    pages: d.pages.map((p, i) => ({
-      ...empty(),
-      art: i,
-      by: book.pages[i].by,
-      paper: book.pages[i].paper,
-      layout: p.layout,
-      text: p.caption,
-      alt: p.alt,
-      size: 22,
-      voiceover: p.voiceover,
-      layers: [
-        layer("bubble", {
-          x: i % 2 ? 110 : 35,
-          y: 80,
-          w: 265,
-          h: 110,
-          size: 19,
-          text: p.bubble,
-          style: "speech",
-        }),
-      ],
-    })),
+    pages: d.pages.map((p, i) => {
+      const style = pickBubbleStyle(p.bubble, p.caption, i);
+      const art = pickArt(p.alt + " " + p.caption + " " + p.bubble, i);
+      const x = i % 3 === 0 ? 34 : i % 3 === 1 ? 108 : 66;
+      const y = i % 2 === 0 ? 74 : 96;
+      const w = style === "heart" ? 235 : style === "circle" ? 190 : 265;
+      const h = style === "heart" ? 150 : style === "circle" ? 150 : 112;
+      return {
+        ...empty(),
+        art,
+        by: book.pages[i].by,
+        paper: book.pages[i].paper,
+        layout: p.layout,
+        text: p.caption,
+        alt: p.alt,
+        size: 22,
+        voiceover: p.voiceover,
+        layers: [
+          layer("bubble", {
+            x,
+            y,
+            w,
+            h,
+            size: style === "circle" ? 16 : 19,
+            text: p.bubble,
+            style,
+          }),
+        ],
+      };
+    }),
   });
 }
 export function translatable(b: Book) {
