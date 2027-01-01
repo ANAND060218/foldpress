@@ -30,6 +30,8 @@ npm-debug.log*
 .vscode/
 .idea/
 *.tsbuildinfo
+__pycache__/
+*.pyc
 next-env.d.ts
 tmp/
 /cache/

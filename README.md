@@ -6,7 +6,7 @@ An eight-page illustration studio and pocket-book reader built with Next.js, Rea
 
 ## Make a book at a workshop
 
-Start without an account. Remix an illustrated story, try a template from the 44 page starters or create a blank book. **Voice** records page narration and turns dictated or typed words into editable speech bubbles. Readers can play the eight original synthetic narration clips for *The Way Home* or choose an installed browser voice. Artist recordings take precedence. The supplied clips are for the sample only, so a rewritten draft never reads the old story.
+Start without an account. Remix an illustrated story, try a template from the 104 page starters or create a blank book. **Voice** records page narration and turns dictated or typed words into editable speech bubbles. Readers can play the eight original synthetic narration clips for *The Way Home* or choose an installed browser voice. Artist recordings take precedence. The supplied clips are for the sample only, so a rewritten draft never reads the old story.
 
 **Unfold** includes a manually controlled fold guide and a play button. In **Print**, compare colour, monochrome and simulated two-ink halftone. The proof estimates the fraction of dark pixels per page and flags heavy coverage or photos near folds. It cannot predict physical ink absorption. The Story export creates a 1080 × 1920 PNG. Sample and published links include a reader QR. Device drafts and private rooms never embed their URLs.
 
@@ -17,6 +17,19 @@ Start without an account. Remix an illustrated story, try a template from the 44
 3. Open Voice. Type or dictate one sentence per panel. Preview and accept. Command mode supports the displayed phrases. Try **Draft four panels**, **Shorten caption** or **Describe this page**. The local tools use rules and editable prompts. Browsers with an already installed compatible model can optionally draft in English on device, with no API key. An optional Amazon Nova integration supports the same tasks when enabled.
 4. Print a one-sided sheet at actual size. Crease four columns and two rows. Cut only the centre two columns along the middle crease. Fold lengthwise with ink outside, push the short edges together to form a cross, and wrap the pages until the cover is on top. Verify the result on your own printer before making copies.
 5. To work with other people, choose **Collaborate** and sign in. Create a room and privately share its invitation. Contributors claim different pages, edit, exchange text and short voice notes, and approve each revision for public use. The host publishes a frozen edition after all eight approvals. A second signed-out browser can open the edition URL. The local development URL only works on the development machine.
+
+## Studio workflows
+
+- **Create a zine** offers Connected 8-Page Line, Free Book, Pass the Line, Blind Relay and Photo Comic. Pass the Line saves a local handoff. Drag between the fixed green edge markers, add a caption and select Finish & pass. This mode assumes everyone can see the shared screen.
+- **Blind Relay** creates a new blank signed-in room. Save your drawing before approving. The status board holds no private artwork. Postgres row-level policies on blind_frames return only your assigned drawings until all eight approvals. A shared approval clock coordinates the reveal. Polling and background tabs may delay it. Other members can still read room chat. Unclaiming archives a blind page under its previous artist. Reclaim it as the same artist to recover that work. Ordinary rooms preserve the page for the next artist.
+- **Photo Comic** turns one to eight local photos into eight editable page compositions. Select Photo, Comic, Newsprint or Two inks. Review repeated crops, reorder frames and type captions and image descriptions. Opening the editor saves the final crops. Keep the originals for reframing.
+- **Templates** include 104 page recipes. Search within packs, select a photo frame and choose Fill photo frame in Layers. There are 28 vector stamps and scenes alongside four geometric tools, twelve callout styles and six packaged Latin typefaces. Other scripts use device font fallback.
+- **Voice** accepts typed or dictated text. Start each speaker on a new line with a name and colon. A name gets the same colour within one proposal. Check the panel preview, then Accept or Discard. This is deterministic tag parsing. It does not identify people by their voices.
+- **Print & export → Living Comic** animates a full eight-page book. Choose seconds per page and Fade or Slide. Review page-level subtitle text against your recordings. Keep the tab visible. After export, download the WebVTT file separately. Video format depends on MediaRecorder support. Open a published reader or sample for a QR end card. There is no link to a private room in a draft video.
+
+## Optional Google sign-in
+
+Email sign-in is the default. Register the backend URL reported by the CLI with /auth/callback/google appended as an authorized redirect. Store GOOGLE_CLIENT_SECRET as an Amplify backend secret. Set only the public OAuth client ID in GOOGLE_CLIENT_ID and run `node scripts/google.mjs --check`, followed by `node scripts/google.mjs` to prepare amplify.jsonc. The script writes the public client ID and a secret reference. It never reads the secret. The Google button stays hidden unless a client ID has been configured at build time. Verify the callback after a preview deployment before sharing sign-in links. See the [AWS social provider guide](https://docs.aws.amazon.com/amplify/latest/userguide/backend-auth-social.html).
 
 ## Setup
 
@@ -44,11 +57,19 @@ npm run test:rooms
 Optional end-to-end tests require Python 3, Playwright, PyMuPDF, OpenCV and installed Chrome. Set FP_TEST to the CLI's local frontend URL if the port differs from 3000. These tests create disposable local accounts, notes and issues. Use only a dedicated development stack. The audio test uses synthetic input with muted output.
 
 ```sh
-python -m pip install playwright pymupdf opencv-python-headless
+python -m pip install playwright pymupdf opencv-python-headless scikit-image
 python tests/browser.py
 python tests/mobile.py
 python tests/showcase.py
 python tests/room.py
+python tests/upgrade.py
+python tests/voice_studio.py
+python tests/photo_compare.py
+python tests/living.py
+python tests/collaboration.py
+python tests/relay_room.py
+npx tsx tests/blind.ts
+npx tsx tests/workshop.ts
 ```
 
 ## Architecture

@@ -1,4 +1,4 @@
-"""Test portrait touch layout with local-only content and all twelve template families."""
+"""Test portrait touch layout with local-only content and the full template catalog."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
@@ -29,8 +29,8 @@ with sync_playwright() as pw:
         tap('Remix')
         p.locator('.strip button').nth(1).tap()
         tap('Layout')
-        tap('Browse 44 templates')
-        assert p.locator('dialog .layoutChoices button').count()==44
+        tap('Browse 104 templates')
+        assert p.locator('dialog .layoutChoices button').count()==104
         p.locator('dialog .layoutChoices button').nth(2).tap()
         assert p.locator('[data-live] [data-layer]').count()==4
         tap('Layers')
