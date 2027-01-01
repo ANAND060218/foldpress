@@ -207,8 +207,12 @@ export function localDraft(task: Task, words: string, b: Book, index: number) {
 }
 
 export function checkedAnswer(task: Task, s: string, original: string) {
-  const answer = s.trim().replace(/^["“]|["”]$/gu, "");
-  if (!answer || answer.length > 400) throw Error("Invalid output");
+  let answer = s.trim().replace(/^["“]|["”]$/gu, "");
+  if (task === "alt") answer = answer.replace(/\s+/g, " ");
+  if (!answer) throw Error("Empty AI output");
+  if (task === "alt" && answer.length > 400)
+    answer = answer.slice(0, 397).replace(/\s+\S*$/, "") + "…";
+  if (answer.length > 400) throw Error("AI output too long");
   if (task === "panels") {
     const lines = answer
       .split(/\n+/)

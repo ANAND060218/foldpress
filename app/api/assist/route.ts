@@ -234,7 +234,9 @@ export async function POST(req: Request) {
       { answer },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
-    return result(503, "Nova could not produce a usable suggestion.");
+  } catch (e) {
+    const msg =
+      e instanceof Error ? e.message.replace(/\s+/g, " ").slice(0, 140) : "Error";
+    return result(503, `AI error: ${msg}`);
   }
 }
