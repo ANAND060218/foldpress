@@ -167,12 +167,12 @@ export function Editor({
         l.id === selected ? { ...l, ...fields } : l,
       ),
     });
-  function add(l: Layer) {
+  function add(l: Layer, stay = false) {
     if (p.layers.length >= 200)
       return notify("Page has reached the 200 layer limit.");
     patch({ layers: [...p.layers, l] });
     pick(l.id);
-    show("Layers");
+    if (!stay) show("Layers");
   }
   function undo(redo = false) {
     const a = redo ? next : prev,
@@ -997,6 +997,7 @@ export function Editor({
                               y: 63,
                               ...(await importPhoto(file)),
                             }),
+                            true,
                           );
                       } catch (e) {
                         notify(err(e));
