@@ -5,14 +5,7 @@ import { Mic, Square } from "lucide-react";
 import { available, deviceDraft } from "@/lib/device";
 import { backend } from "@/lib/cloud";
 import { speakerBeats } from "../lib/speech";
-import {
-  applyChatOps,
-  localChatEdit,
-  localDraft,
-  summarizeOps,
-  type ChatReply,
-  type Task,
-} from "@/lib/assist";
+import { localDraft, type Task } from "@/lib/assist";
 import { layer, type Book, type Layer, type Page } from "@/lib/book";
 type Speech = {
   lang: string;
@@ -65,9 +58,6 @@ export function Script({
     [task, setTask] = useState<Task>("panels");
   const [hasDevice, ready] = useState(false),
     [hasImages, visual] = useState(false),
-    [chatLog, setChatLog] = useState<
-      { role: "you" | "ai"; text: string; summary?: string }[]
-    >([]),
     [device, useDevice] = useState(false);
   const count = useRef(0);
   const [interim, partial] = useState(""),
@@ -344,70 +334,10 @@ export function Script({
     );
     wait(false);
   }
-  async function askChat(override?: string) {
-    const promptText = (override ?? words).trim();
-    if (!promptText) return notify("Type or dictate what you want to change.");
-    cancel();
-    wait(true);
-    setChatLog((prev) => [...prev.slice(-11), { role: "you", text: promptText }]);
-    let replyObj: ChatReply | null = null;
-    let label = "Local assistant";
-    if (enabled && signedIn) {
-      try {
-        const token = (await backend?.auth.getSession())?.data?.session
-          ?.access_token;
-        if (!token) throw Error("Sign in again.");
-        const res = await fetch("/api/assist", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + token,
-          },
-          body: JSON.stringify({
-            task: "chat",
-            text: promptText,
-            context: {
-              layout: p.layout,
-              size: p.size,
-              bend: p.bend,
-              caption: p.text.slice(0, 400),
-              alt: p.alt.slice(0, 400),
-              title: book.title.slice(0, 120),
-            },
-          }),
-          signal: AbortSignal.timeout(18000),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.answer)
-          throw Error(data.message || "Nova unavailable.");
-        replyObj = data.answer as ChatReply;
-        label = "Amazon Nova";
-      } catch (e) {
-        label =
-          (e instanceof Error ? e.message : "Nova unavailable.") +
-          " (local preview)";
-      }
-    }
-    if (!replyObj) replyObj = localChatEdit(promptText, book, index);
-    const hasOps = Object.keys(replyObj.ops).length > 0;
-    const summary = hasOps ? summarizeOps(replyObj.ops) : "";
-    setChatLog((prev) => [
-      ...prev.slice(-11),
-      { role: "ai", text: `${label}: ${replyObj!.reply}`, summary },
-    ]);
-    if (hasOps) {
-      const next = applyChatOps(p, replyObj.ops);
-      preview(next);
-      propose({ base: p, next });
-      setSource(label);
-    }
-    type("");
-    wait(false);
-  }
   return (
     <>
       <div className="row">
-        {["Script", "Command", "Ask AI"].map((v) => (
+        {["Script", "Command"].map((v) => (
           <button
             key={v}
             disabled={recording}
@@ -476,9 +406,7 @@ export function Script({
         placeholder={
           mode === "Script"
             ? "One line per speech bubble…"
-            : mode === "Ask AI"
-              ? "Ask to edit this page, e.g. “switch to poster and raise the line”"
-              : "Try “raise the line”"
+            : "Try “raise the line”"
         }
         value={words}
         maxLength={400}
@@ -496,59 +424,6 @@ export function Script({
             Create editable panels
           </button>
         </>
-      ) : mode === "Ask AI" ? (
-        <div className="assistDesk">
-          <p className="muted" style={{ marginTop: 0 }}>
-            {enabled && signedIn
-              ? "Amazon Nova Lite is active (hard-capped, review before accepting)."
-              : enabled
-                ? "Sign in to use Amazon Nova Lite, or keep using free local previews."
-                : "Cloud Nova is off right now — local smart previews still work."}
-          </p>
-          {enabled && !signedIn && (
-            <button className="wide" onClick={login}>
-              Sign in for Amazon Nova
-            </button>
-          )}
-          <button
-            className="primary wide"
-            disabled={pending || recording}
-            onClick={() => askChat()}
-          >
-            {pending ? "Thinking…" : "Ask AI to edit page"}
-          </button>
-          <div className="row" style={{ marginTop: 8 }}>
-            {[
-              "Switch to poster",
-              "Raise the line",
-              "Shorten caption",
-              "Describe this page",
-              "Split into 4 beats",
-              'Add shout bubble "Wait!"',
-            ].map((chip) => (
-              <button
-                key={chip}
-                disabled={pending || recording}
-                onClick={() => askChat(chip)}
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-          {chatLog.length > 0 && (
-            <div className="aiChatLog" aria-live="polite">
-              {chatLog.map((m, idx) => (
-                <div
-                  key={idx}
-                  className={m.role === "you" ? "chatYou" : "chatAi"}
-                >
-                  <p>{m.text}</p>
-                  {m.summary && <small>{m.summary}</small>}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       ) : (
         <>
           <button className="wide" onClick={() => plan("Command")}>

@@ -35,6 +35,7 @@ import {
   AudioLines,
   ZoomIn,
   ZoomOut,
+  Sparkles,
 } from "lucide-react";
 import {
   W,
@@ -63,6 +64,7 @@ import { templates, design, applyTemplate } from "@/lib/templates";
 import { finishes, styleDataUrl } from "@/lib/photoComic";
 import { LayerControls } from "./layerControls";
 import { Script } from "./script";
+import { AiPanel } from "./aiPanel";
 const tools = [
   ["Layout", LayoutTemplate],
   ["Draw", Pencil],
@@ -71,6 +73,7 @@ const tools = [
   ["Photo", ImagePlus],
   ["Layers", Layers],
   ["Voice", AudioLines],
+  ["Ask AI", Sparkles],
   ["Settings", Settings2],
 ] as const;
 export type EditorProps = {
@@ -1231,6 +1234,18 @@ export function Editor({
                   </button>
                 ))}
             </>
+          )}
+          {panel === "Ask AI" && (
+            <AiPanel
+              p={p}
+              book={book}
+              index={pos}
+              signedIn={!!user}
+              login={login}
+              apply={(next) => patch(next)}
+              preview={preview}
+              notify={notify}
+            />
           )}
           {panel === "Voice" && (
             <Script
