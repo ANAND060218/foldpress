@@ -80,8 +80,13 @@ function options() {
   };
 }
 export function GET() {
+  const c = options();
   return Response.json(
-    { enabled: !!options() },
+    {
+      enabled: !!c,
+      mode: c?.mode ?? null,
+      model: c ? (c.mode === "mantle" ? c.mantleModel : c.modelId) : null,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

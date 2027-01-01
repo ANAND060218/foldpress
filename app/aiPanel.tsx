@@ -41,6 +41,7 @@ export function AiPanel({
   notify: (s: string) => void;
 }) {
   const [cloudOn, setCloudOn] = useState(false);
+  const [modelLabel, setModelLabel] = useState("Cloud AI");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([
@@ -56,7 +57,13 @@ export function AiPanel({
   useEffect(() => {
     fetch("/api/assist")
       .then((r) => r.json())
-      .then((d) => setCloudOn(!!d?.enabled))
+      .then((d) => {
+        setCloudOn(!!d?.enabled);
+        const m = String(d?.model || "");
+        if (/kimi-k2\.5/i.test(m)) setModelLabel("Kimi K2.5 · Bedrock");
+        else if (/nova-lite/i.test(m)) setModelLabel("Nova Lite · Bedrock");
+        else if (m) setModelLabel(m);
+      })
       .catch(() => setCloudOn(false));
   }, []);
 
@@ -110,7 +117,7 @@ export function AiPanel({
         const data = await res.json();
         if (res.ok && data.answer) {
           replyObj = data.answer as ChatReply;
-          badge = "Amazon Nova";
+          badge = modelLabel;
         }
       } catch {
         badge = "Smart local";
@@ -140,11 +147,11 @@ export function AiPanel({
       <div className="aiHeader">
         <span className="aiStatusPill">
           <Sparkles size={13} />
-          {cloudOn && signedIn ? "Nova Lite" : "Smart Assistant"}
+          {cloudOn && signedIn ? modelLabel : "Smart Assistant"}
         </span>
         {cloudOn && !signedIn && (
           <button className="bare aiSignLink" onClick={login}>
-            Sign in for Nova
+            Sign in for AI
           </button>
         )}
       </div>
