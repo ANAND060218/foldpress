@@ -5,11 +5,16 @@ import { moods, type Mood } from "@/lib/music";
 import { Recorder } from "./audio";
 import { codec, living } from "../lib/living";
 import { download } from "../lib/storage";
+import { backend } from "@/lib/cloud";
+import { langs, localStory, type Lang } from "@/lib/director";
 export function Living({ book, link }: { book: Book; link: string }) {
   const [mood, pick] = useState<Mood | "">(""),
     [volume, level] = useState(30),
     [duck, auto] = useState(true);
   const [takes, take] = useState<Record<number, string>>({});
+  const [scriptBusy, setScriptBusy] = useState(false),
+    [scriptNote, setScriptNote] = useState(""),
+    [scriptLang, setScriptLang] = useState<Lang>("en");
   const [subs, set] = useState(() =>
     book.pages.map(
       (p, i) =>
@@ -23,6 +28,64 @@ export function Living({ book, link }: { book: Book; link: string }) {
           .join(" "),
     ),
   );
+  async function generateScript() {
+    setScriptBusy(true);
+    setScriptNote("");
+    try {
+      const seed = (
+        book.title +
+        ": " +
+        book.pages
+          .map((p, i) => `P${i + 1}: ${p.text || book.title}`)
+          .join(" | ")
+      ).slice(0, 380);
+      const token = (await backend?.auth.getSession())?.data?.session
+        ?.access_token;
+      if (token) {
+        const res = await fetch("/api/assist", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token,
+          },
+          body: JSON.stringify({
+            task: "story",
+            language: scriptLang,
+            text: seed,
+            tone: "warm",
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data?.answer?.pages?.length === 8) {
+          set(
+            data.answer.pages.map(
+              (p: { voiceover?: string; caption?: string; text?: string }) =>
+                p.voiceover || p.caption || p.text || "",
+            ),
+          );
+          setScriptNote(
+            "AI script ready (" +
+              langs[scriptLang] +
+              " · Gemma 3 4B). Read it aloud while recording each page.",
+          );
+          return;
+        }
+      }
+      const fallback = localStory(seed, scriptLang);
+      set(fallback.pages.map((p) => p.voiceover || p.caption));
+      setScriptNote(
+        token
+          ? "Using local draft script right now (cloud AI unavailable)."
+          : "Draft script ready locally. Sign in for AI-written scripts.",
+      );
+    } catch (e) {
+      setScriptNote(
+        e instanceof Error ? e.message : "Could not generate script.",
+      );
+    } finally {
+      setScriptBusy(false);
+    }
+  }
   const [audio, sound] = useState(true),
     [seconds, time] = useState(3),
     [slide, move] = useState(false),
@@ -102,12 +165,38 @@ export function Living({ book, link }: { book: Book; link: string }) {
         <details>
           <summary>Record voiceover</summary>
           <p>
-            These takes apply to this video only. Save permanent takes in Voice.
+            <strong>Subtitles</strong> are text shown on screen.{" "}
+            <strong>Voice recording</strong> is the actual audio heard in the
+            video. These takes apply to this video only — save permanent takes in
+            Voice.
           </p>
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <select
+              aria-label="Script language"
+              value={scriptLang}
+              onChange={(e) => setScriptLang(e.target.value as Lang)}
+            >
+              {(Object.keys(langs) as Lang[]).map((k) => (
+                <option key={k} value={k}>
+                  {langs[k]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={scriptBusy}
+              onClick={generateScript}
+            >
+              {scriptBusy
+                ? "Writing script…"
+                : "Generate AI voiceover script"}
+            </button>
+          </div>
+          {scriptNote && <p role="status">{scriptNote}</p>}
           {book.pages.map((p, i) => (
             <div className="sizeCard" key={i}>
               <p>
-                {i + 1} · {p.voiceover || p.text}
+                {i + 1} · {subs[i] || p.voiceover || p.text}
               </p>
               {takes[i] ? (
                 <>

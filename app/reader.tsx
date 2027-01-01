@@ -111,9 +111,7 @@ export function Reader({
   const availableTracks = Object.keys(original.pages[0].tracks || {}) as Lang[];
   const printable = !edition || edition.share_mode === "book_print",
     movie = edition?.share_mode === "book_video";
-  const [mode, set] = useState(
-      matchMedia("(prefers-reduced-motion:reduce)").matches ? "Page" : "Book",
-    ),
+  const [mode, set] = useState("Book"),
     [i, page] = useState(0),
     [dialog, open] = useState(
       intent === "print" && printable
@@ -177,14 +175,19 @@ export function Reader({
       else f.current.flipPrev();
     } else select(Math.min(7, Math.max(0, i + step)));
   }
-  function speak(j: number) {
-    stop();
-    if (mode === "Book") set("Page");
+  function speak(j: number, overrideRate?: number) {
+    silence();
+    const rate = overrideRate ?? speed;
     const id = run.current;
     play(true);
     function read(n: number) {
       if (run.current !== id) return;
       page(n);
+      if (mode === "Book") {
+        try {
+          f.current?.turnToPage(n);
+        } catch {}
+      }
       if (mode === "Scroll")
         document.getElementById("pg" + n)?.scrollIntoView({ block: "center" });
       const next = () => {
@@ -195,7 +198,10 @@ export function Reader({
       const say = () => {
         if (id !== run.current) return;
         const synth = window.speechSynthesis;
-        const failed = () => {
+        const failed = (e?: SpeechSynthesisErrorEvent) => {
+          if (e && (e.error === "canceled" || e.error === "interrupted")) {
+            return;
+          }
           if (id === run.current) {
             stop();
             notify(
@@ -217,24 +223,28 @@ export function Reader({
           available.find((v) => v.lang.startsWith(lang) && v.localService) ||
           available.find((v) => v.lang.startsWith(lang));
         utter.lang = selected?.lang || lang;
-        utter.rate = speed;
+        utter.rate = rate;
         if (selected) utter.voice = selected;
         speaker.current = utter;
-        timer.current = window.setTimeout(failed, 5500);
+        timer.current = window.setTimeout(() => failed(), 8000);
         utter.onstart = () => clearTimeout(timer.current);
         utter.onend = () => {
-          if (speaker.current === utter) {
+          if (speaker.current === utter && id === run.current) {
             clearTimeout(timer.current);
             next();
           }
         };
-        utter.onerror = failed;
-        try {
-          synth.resume();
-          synth.speak(utter);
-        } catch {
-          failed();
-        }
+        utter.onerror = (ev) => failed(ev);
+        // Small delay after cancel() avoids Chromium silently dropping speech.
+        window.setTimeout(() => {
+          if (run.current !== id || speaker.current !== utter) return;
+          try {
+            synth.resume();
+            synth.speak(utter);
+          } catch {
+            failed();
+          }
+        }, 60);
       };
       const src =
         book.pages[n].voice ||
@@ -253,7 +263,7 @@ export function Reader({
         say();
       };
       a.src = src;
-      a.playbackRate = speed;
+      a.playbackRate = rate;
       a.onended = () => {
         if (!handled) {
           handled = true;
@@ -497,7 +507,8 @@ export function Reader({
                 setSpeed(v);
                 if (player.current) player.current.playbackRate = v;
                 if (inlineAudio.current) inlineAudio.current.playbackRate = v;
-                if (playing && !player.current?.src) speak(i);
+                if (playing && (!player.current?.src || player.current.paused))
+                  speak(i, v);
               }}
             >
               <option value={0.75}>0.75×</option>
