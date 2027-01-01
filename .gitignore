@@ -38,3 +38,4 @@ tmp/
 
 .secrets/
 /amplify.local.json
+/public/vision/

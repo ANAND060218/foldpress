@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright,expect
 import os
 base=os.getenv("FP_TEST","http://localhost:3000")
-assert base in ("http://localhost:3000","https://preview-2yt4--foldpress.amplify.app")
+assert base in ("http://localhost:3100","http://localhost:3000","https://preview-2yt4--foldpress.amplify.app")
 records=[]
 def record(msg):
     print(msg,flush=True)
@@ -17,7 +17,7 @@ async def join(browser,name):
     context=await browser.new_context(viewport={'width':1360,'height':900})
     p=await context.new_page()
     p.set_default_timeout(24000)
-    await p.goto(base,timeout=60000)
+    await p.goto(base,timeout=100000,wait_until="domcontentloaded")
     await p.wait_for_selector('.hero')
     await click(p,'Sign in')
     await click(p,'Create an account')

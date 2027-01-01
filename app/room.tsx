@@ -17,6 +17,7 @@ import * as api from "@/lib/cloud";
 import { anchors, cloneBook, type Book } from "@/lib/book";
 import { go, clearRoomLink } from "@/lib/storage";
 import { Call, Recorder, AudioNote } from "./audio";
+import { LiveSketch } from "./liveSketch";
 import { Editor } from "./editor";
 import { Art, Dialog, LinkDialog, PrintDialog, err } from "./ui";
 export function RoomView({
@@ -59,6 +60,7 @@ export function RoomView({
       })
       .catch(() => {});
   }, []);
+  const [sketch, joinSketch] = useState(false);
   const [voice, clip] = useState("");
   const [proposal, review] = useState<{
     pos: number;
@@ -300,6 +302,7 @@ export function RoomView({
           login={() => {}}
           remote={{
             pos,
+            live: blind ? undefined : { id, pos, name: pen, user: user.id },
             chat: discussion,
             copy: (v) => local(cloneBook(v)),
             back: () => {
@@ -436,6 +439,36 @@ export function RoomView({
               </div>
               <div className="row">
                 <strong>Page {pos + 1}</strong>
+                {!blind && row.artist && (
+                  <button onClick={() => joinSketch(true)}>Live sketch</button>
+                )}
+                {sketch && !blind && (
+                  <LiveSketch
+                    book={b}
+                    room={{ id, pos, name: pen, user: user.id }}
+                    close={() => joinSketch(false)}
+                    merge={
+                      mine
+                        ? (lines) => {
+                            if (lines.length + row.content.layers.length > 200)
+                              return notify("Too many layers to merge.");
+                            const next = structuredClone(b);
+                            next.pages[pos].layers.push(...lines);
+                            joinSketch(false);
+                            run(() =>
+                              api
+                                .changePage(id, row, {
+                                  content: next.pages[pos],
+                                })
+                                .then(() => {
+                                  notify("Sketch saved as editable layers.");
+                                }),
+                            );
+                          }
+                        : undefined
+                    }
+                  />
+                )}
                 {!row.artist ? (
                   <button
                     className="primary"

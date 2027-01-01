@@ -53,10 +53,32 @@ async function run() {
   const claim = (c: typeof h, slot: number) =>
     c.rpc("claim_board", { issue: id, slot });
   assert((await claim(guest, 0)).error);
+  const pointer = (c: typeof h, x: number) =>
+    c.rpc("sync_pointer", {
+      r: id,
+      p: 0,
+      n: "Workshop",
+      px: x,
+      py: 28,
+      ink: [],
+    });
+  assert((await pointer(guest, 24)).error);
+  assert((await pointer(a.c, 24)).error);
+  assert((await h.rpc("reserve_narration", { caller: owner.id })).error);
+  assert.equal(ok(await pointer(h, 24)).length, 0);
   const claims = await Promise.all([claim(a.c, 0), claim(a.c, 1)]);
   assert.equal(claims.filter((t) => !t.error).length, 1);
   const first = claims[0].error ? 1 : 0;
   assert((await claim(b.c, first)).error);
+  const peers = ok(await pointer(a.c, 16));
+  assert.equal(peers[0].xpos, 24);
+  assert.equal(ok(await pointer(h, 33))[0].xpos, 16);
+  assert((await pointer(a.c, 999)).error);
+  ok(await a.c.from("live_pointers").delete().eq("room", id));
+  assert.equal(ok(await pointer(h, 33)).length, 0);
+  console.log(
+    "PASS live pointer isolation, movement, removal and restricted narration ledger",
+  );
   const patch = (c: typeof h, p: number, x: any) =>
     c.from("leaves").update(x).eq("room", id).eq("pos", p).select("*");
   const row = await patch(a.c, 1 - first, { artist: a.id });

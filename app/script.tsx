@@ -7,7 +7,7 @@ import { backend } from "@/lib/cloud";
 import { speakerBeats } from "../lib/speech";
 import { localDraft, type Task } from "@/lib/assist";
 import { layer, type Book, type Layer, type Page } from "@/lib/book";
-type Speech = {
+export type Speech = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;

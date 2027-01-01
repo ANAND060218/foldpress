@@ -1,3 +1,5 @@
+import { isActor } from "./studio";
+import { sceneEffect, speakingAt, type Effect } from "./motion";
 import type { Book } from "./book";
 import { wrap } from "./art";
 import { raster } from "./export";
@@ -11,6 +13,9 @@ export const videoRatios = {
 export type VideoRatio = keyof typeof videoRatios;
 export type ReelOptions = {
   ratio?: VideoRatio;
+  motion?: boolean;
+  effect?: Effect;
+  useSample?: boolean;
   seconds: number;
   audio: boolean;
   mood?: Mood;
@@ -73,7 +78,9 @@ export async function living(
   const clips = book.pages.map((p, i) =>
     opts.audio
       ? p.voice ||
-        (book.id === "home" && location.hash === "#read/home"
+        (opts.useSample !== false &&
+        book.id === "home" &&
+        location.hash === "#read/home"
           ? "/narration/home-" + (i + 1) + ".mp3"
           : "")
       : "",
@@ -92,7 +99,9 @@ export async function living(
   const headerH = isWide ? 60 : 88;
   const subH = isWide ? 118 : ratioKey === "1:1" ? 168 : 230;
   const availH = H - headerH - subH - 28;
-  const maxPageW = isWide ? Math.min(460, (availH * 420) / 594) : Math.min(W - 80, (availH * 420) / 594);
+  const maxPageW = isWide
+    ? Math.min(460, (availH * 420) / 594)
+    : Math.min(W - 80, (availH * 420) / 594);
   const subW = W - 80;
   const subFont = isWide ? 26 : 32;
   const ac = sound ? new AudioContext() : undefined;
@@ -141,7 +150,27 @@ export async function living(
               i,
             )
           : full;
-      images.push({ full, plain });
+      const cast = p.layers.filter(
+        (v) => !v.hidden && v.asset && isActor(v.asset),
+      );
+      const speaker = (
+        cast.find((v) => v.role && opts.subs[i]?.startsWith(v.role + ":")) ||
+        cast[0]
+      )?.id;
+      const cells = [full];
+      if (opts.motion && speaker) {
+        for (let k = 1; k < (audio[i] ? 8 : 4); k++) {
+          signal.throwIfAborted();
+          cells.push(
+            await raster(book, i, 1.25, "color", {
+              frame: k % 4,
+              talking: k >= 4,
+              speaker,
+            }),
+          );
+        }
+      }
+      images.push({ full, plain, cells });
       report((i + 1) / 80);
     }
     const art = images;
@@ -186,12 +215,33 @@ export async function living(
         height = (width * 594) / 420;
       const x = (W - width) / 2 + (i % 2 ? -1 : 1) * (u - 0.5) * 18,
         y = headerH + (availH - height) / 2 + (0.5 - u) * 14;
-      g.drawImage(art[i].plain, x, y, width, height);
+      const t = u * (frames[i].end - frames[i].start),
+        cells = art[i].cells;
+      const current =
+        cells.length === 1
+          ? cells[0]
+          : cells[
+              (Math.floor(t * 5) % 4) + (speakingAt(audio[i], t - 0.32) ? 4 : 0)
+            ];
+      g.drawImage(
+        art[i].plain === art[i].full ? current : art[i].plain,
+        x,
+        y,
+        width,
+        height,
+      );
       if (art[i].plain !== art[i].full) {
         g.save();
         const reveal = cap((u - 0.06) * 5);
         g.globalAlpha *= reveal;
-        g.drawImage(art[i].full, x, y - (1 - reveal) * 14, width, height);
+        g.drawImage(current, x, y - (1 - reveal) * 14, width, height);
+        g.restore();
+      }
+      if (opts.effect) {
+        g.save();
+        g.translate(x, y);
+        g.scale(width / 420, height / 594);
+        sceneEffect(g, opts.effect, t);
         g.restore();
       }
     }
@@ -213,7 +263,12 @@ export async function living(
         if (qr) {
           const qrSize = Math.min(420, Math.floor(H * 0.45));
           g.font = isWide ? "bold 42px Georgia" : "bold 54px Georgia";
-          g.fillText(book.title, W / 2, Math.max(headerH + 54, H * 0.22), W - 80);
+          g.fillText(
+            book.title,
+            W / 2,
+            Math.max(headerH + 54, H * 0.22),
+            W - 80,
+          );
           g.drawImage(qr, (W - qrSize) / 2, (H - qrSize) / 2, qrSize, qrSize);
           g.font = isWide ? "24px sans-serif" : "30px sans-serif";
           g.fillText(
@@ -244,12 +299,42 @@ export async function living(
       lines
         .slice(offset, offset + maxLines)
         .forEach((s, j) =>
-          g.fillText(s, W / 2, subTop + (isWide ? 42 : 58) + j * (subFont + 10), subW),
+          g.fillText(
+            s,
+            W / 2,
+            subTop + (isWide ? 42 : 58) + j * (subFont + 10),
+            subW,
+          ),
         );
       g.fillStyle = "#ff7544";
       g.fillRect(0, H - 12, (W * t) / total, 12);
     }
     signal.throwIfAborted();
+    if (
+      typeof VideoEncoder !== "undefined" &&
+      typeof OfflineAudioContext !== "undefined"
+    ) {
+      const { encodeFrames } = await import("./renderMovie");
+      const file = await encodeFrames(
+        canvas,
+        duration,
+        paint,
+        signal,
+        report,
+        audio,
+        frames,
+        opts,
+      );
+      if (file) {
+        if (opts.preview) opts.preview(file);
+        else
+          download(
+            file,
+            "FoldPress-story-" + ratioKey.replace(":", "x") + ".webm",
+          );
+        return track;
+      }
+    }
     const stop = () => {
       if (rec.state === "recording") rec.stop();
     };
@@ -306,7 +391,11 @@ export async function living(
     const ext = mimeType.includes("mp4") ? "mp4" : "webm";
     const movie = new Blob(chunks, { type: "video/" + ext });
     if (opts.preview) opts.preview(movie);
-    else download(movie, "FoldPress-story-" + ratioKey.replace(":", "x") + "." + ext);
+    else
+      download(
+        movie,
+        "FoldPress-story-" + ratioKey.replace(":", "x") + "." + ext,
+      );
     return track;
   } finally {
     clearInterval(timer);

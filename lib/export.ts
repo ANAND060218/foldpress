@@ -61,13 +61,17 @@ export async function raster(
   i: number,
   scale = 2,
   finish: Finish = "color",
+  anim?: Parameters<typeof pageSVG>[4],
 ) {
   const faces = await embedFaces(b, i);
   const img = new Image(),
     url = URL.createObjectURL(
-      new Blob([pageSVG(b, i).replace(">", () => ">" + faces)], {
-        type: "image/svg+xml",
-      }),
+      new Blob(
+        [pageSVG(b, i, false, false, anim).replace(">", () => ">" + faces)],
+        {
+          type: "image/svg+xml",
+        },
+      ),
     );
   try {
     img.src = url;

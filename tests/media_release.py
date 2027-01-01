@@ -41,7 +41,13 @@ with sync_playwright() as w:
    assert v.streams.video[0].width==720 and v.streams.video[0].height==1280
    samples=np.concatenate([f.to_ndarray().ravel() for f in v.decode(audio=0)])
    assert np.abs(samples).max()>.04 and np.mean(samples[-48000:]**2)>1e-7
+   audio_len=len(samples)/v.streams.audio[0].rate/v.streams.audio[0].channels
    print("Narrated 9:16 movie decoded, music still audible under QR",flush=True)
+  with av.open(str(video)) as v:
+   times=[f.time for f in v.decode(video=0)]
+   print("Frame timing",len(times),round(times[-1],2),"vs audio",round(audio_len,2))
+   assert len(times)>100 and abs(times[-1]-audio_len)<0.2
+   assert max(b-a for a,b in zip(times,times[1:]))<0.1
   click("Close")
   p.wait_for_function("navigator.serviceWorker.controller!=null",timeout=30000)
   c.set_offline(True)

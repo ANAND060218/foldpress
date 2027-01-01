@@ -92,7 +92,7 @@ export function duck(level: number) {
   return Math.min(1, Math.max(0, level)) * 0.23;
 }
 export function score(
-  ac: AudioContext,
+  ac: BaseAudioContext,
   dest: AudioNode,
   mood: Mood,
   volume: number,

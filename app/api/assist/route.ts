@@ -5,12 +5,24 @@ import {
 } from "@aws-sdk/client-bedrock-runtime";
 import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
-import { storyInput, translateInput, prompt, parsed } from "@/lib/director";
+import {
+  rewriteInput,
+  storyInput,
+  translateInput,
+  prompt,
+  parsed,
+} from "@/lib/director";
 import { z } from "zod";
 import { checkedAnswer, checkedChat, prompts } from "@/lib/assist";
+function numberedText(lines: string[]) {
+  return JSON.stringify(
+    Object.fromEntries(lines.map((s, i) => ["l" + (i + 1), s])),
+  );
+}
 export const runtime = "nodejs";
 const input = z.discriminatedUnion("task", [
   storyInput,
+  rewriteInput,
   translateInput,
   z
     .object({
@@ -106,7 +118,7 @@ export async function POST(req: Request) {
   const jwt = req.headers
     .get("authorization")
     ?.match(/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/)?.[1];
-  if (!jwt || jwt.length > 8192) return result(401, "Sign in to use Nova.");
+  if (!jwt || jwt.length > 8192) return result(401, "Sign in to use Ask AI.");
   const config = options();
   if (!config) return result(503, "Cloud assistance is off.");
   const length = Number(req.headers.get("content-length"));
@@ -120,11 +132,14 @@ export async function POST(req: Request) {
   if (!data.success) return result(400, "Check your story or image.");
   const payload = data.data,
     task = payload.task;
-  const long = task === "story" || task === "translate";
-  if (payload.task === "translate" && payload.lines.join("").length > 4200)
+  const long = task === "story" || task === "translate" || task === "rewrite";
+  if (
+    (payload.task === "translate" || payload.task === "rewrite") &&
+    payload.lines.join("").length > 4200
+  )
     return result(400, "Text too long.");
   const text =
-    payload.task === "translate"
+    payload.task === "translate" || payload.task === "rewrite"
       ? JSON.stringify({ lines: payload.lines })
       : payload.task === "alt"
         ? ""
@@ -152,9 +167,15 @@ export async function POST(req: Request) {
             instruction: payload.text,
             currentPage: payload.context,
           })
-        : text
-          ? JSON.stringify({ story: text })
-          : "Describe the attached page.",
+        : payload.task === "rewrite" || payload.task === "translate"
+          ? numberedText(
+              payload.task === "rewrite"
+                ? payload.lines.map((line) => line.replace(/\s+/g, " "))
+                : payload.lines,
+            )
+          : text
+            ? JSON.stringify({ story: text })
+            : "Describe the attached page.",
   });
   const { url, key, ceiling, region, modelId } = config;
   let step = "auth";
@@ -195,11 +216,11 @@ export async function POST(req: Request) {
                 instruction: payload.text,
                 currentPage: payload.context,
               })
-            : payload.task === "translate"
-              ? JSON.stringify(
-                  Object.fromEntries(
-                    payload.lines.map((s, i) => ["l" + (i + 1), s]),
-                  ),
+            : payload.task === "rewrite" || payload.task === "translate"
+              ? numberedText(
+                  payload.task === "rewrite"
+                    ? payload.lines.map((line) => line.replace(/\s+/g, " "))
+                    : payload.lines,
                 )
               : JSON.stringify({ story: text });
       const mRes = await fetch(`${config.mantleUrl}/chat/completions`, {
@@ -272,7 +293,16 @@ export async function POST(req: Request) {
                     ),
                 )
                 .join(".")
-            : "format or alignment";
+            : e instanceof SyntaxError
+              ? "invalid JSON"
+              : e instanceof Error &&
+                  [
+                    "Name token changed",
+                    "Unexpected fields",
+                    "Translation missing a line",
+                  ].includes(e.message)
+                ? e.message
+                : "format or alignment";
         return result(
           422,
           "Incomplete draft (" + reason + "). Nothing was changed.",

@@ -6,8 +6,68 @@ import { Recorder } from "./audio";
 import { codec, living, videoRatios, type VideoRatio } from "../lib/living";
 import { download } from "../lib/storage";
 import { backend } from "@/lib/cloud";
-import { langs, localStory, type Lang } from "@/lib/director";
+import { Narrator, type Take } from "./narrator";
+import { effects, type Effect } from "@/lib/motion";
+import { langs, localized, localStory, type Lang } from "@/lib/director";
 export function Living({ book, link }: { book: Book; link: string }) {
+  const [track, choose] = useState<Lang | "">("");
+  const list = Object.keys(langs).filter((k) =>
+    book.pages.some((p) => p.tracks?.[k as Lang]),
+  );
+  return (
+    <>
+      {!!list.length && (
+        <label>
+          Video language
+          <select
+            value={track}
+            onChange={(e) => {
+              if (
+                confirm(
+                  "Switch video language? Temporary takes, generated clips and subtitles in this dialog will reset.",
+                )
+              )
+                choose(e.target.value as Lang | "");
+            }}
+          >
+            <option value="">Original</option>
+            {list.map((k) => (
+              <option key={k} value={k}>
+                {langs[k as Lang]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <Movie
+        key={track}
+        book={localized(book, track)}
+        link={link}
+        language={track}
+      />
+    </>
+  );
+}
+function Movie({
+  book,
+  link,
+  language,
+}: {
+  book: Book;
+  link: string;
+  language: Lang | "";
+}) {
+  const [effect, setEffect] = useState<Effect>("None"),
+    [motion, animate] = useState(true);
+  const [clips, saveClips] = useState<(Take | undefined)[]>([]),
+    [voiceId, narrator] = useState(
+      language === "hi"
+        ? "Kajal-hi-IN"
+        : language === "es"
+          ? "Lupe-es-US"
+          : "Kajal-en-IN",
+    ),
+    [producing, produce] = useState(false);
   const [mood, pick] = useState<Mood | "">(""),
     [ratio, setRatio] = useState<VideoRatio>("9:16"),
     [volume, level] = useState(30),
@@ -49,7 +109,10 @@ export function Living({ book, link }: { book: Book; link: string }) {
   }
   useEffect(() => {
     if (previewRef.current) {
-      previewRef.current.gain.gain.value = Math.min(1, Math.max(0, volume / 100));
+      previewRef.current.gain.gain.value = Math.min(
+        1,
+        Math.max(0, volume / 100),
+      );
     }
   }, [volume]);
   useEffect(() => {
@@ -100,7 +163,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
             task: "story",
             language: scriptLang,
             text: seed,
-            tone: "warm",
+            tone: "Warm",
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -114,7 +177,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
           setScriptNote(
             "AI script ready (" +
               langs[scriptLang] +
-              " · Gemma 3 4B). Read it aloud while recording each page.",
+              " · Gemma 3 4B). Review the lines, then choose Polly or record your own voice.",
           );
           return;
         }
@@ -158,9 +221,16 @@ export function Living({ book, link }: { book: Book; link: string }) {
     [track, captions] = useState(""),
     [error, warn] = useState("");
   const ref = useRef<AbortController | null>(null);
+  const tracks = book.pages.map((p, i) => {
+    const t = clips[i];
+    return (
+      takes[i] ||
+      (t && t.voice === voiceId && t.text === subs[i].trim() ? t.src : p.voice)
+    );
+  });
   const voice =
-    book.pages.some((p, i) => p.voice || takes[i]) ||
-    (book.id === "home" && location.hash === "#read/home");
+    tracks.some(Boolean) ||
+    (!language && book.id === "home" && location.hash === "#read/home");
   return (
     <details className="living">
       <summary>Living Comic · video ({ratio})</summary>
@@ -186,6 +256,25 @@ export function Living({ book, link }: { book: Book; link: string }) {
               </option>
             ))}
           </select>
+        </label>
+        <label>
+          Scene effect
+          <select
+            value={effect}
+            onChange={(e) => setEffect(e.target.value as Effect)}
+          >
+            {effects.map((e) => (
+              <option key={e}>{e}</option>
+            ))}
+          </select>
+        </label>
+        <label className="tick">
+          <input
+            type="checkbox"
+            checked={motion}
+            onChange={(e) => animate(e.target.checked)}
+          />
+          Animate cast · poses, blinks and talking
         </label>
         <label>
           Seconds per page
@@ -250,13 +339,28 @@ export function Living({ book, link }: { book: Book; link: string }) {
             </label>
           </>
         )}
+        {language === "te" || language === "ta" ? (
+          <p>
+            Use Record voiceover for this language. Polly has no matching voice.
+          </p>
+        ) : (
+          <Narrator
+            lines={subs}
+            voice={voiceId}
+            onVoice={narrator}
+            clips={clips}
+            onClips={saveClips}
+            busy={producing}
+            setBusy={produce}
+          />
+        )}
         <details>
           <summary>Record voiceover</summary>
           <p>
             <strong>Subtitles</strong> are text shown on screen.{" "}
             <strong>Voice recording</strong> is the actual audio heard in the
-            video. These takes apply to this video only — save permanent takes in
-            Voice.
+            video. These takes apply to this video only — save permanent takes
+            in Voice.
           </p>
           <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
             <select
@@ -264,7 +368,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
               value={scriptLang}
               onChange={(e) => setScriptLang(e.target.value as Lang)}
             >
-              {(Object.keys(langs) as Lang[]).map((k) => (
+              {(["en", "hi", "te"] as Lang[]).map((k) => (
                 <option key={k} value={k}>
                   {langs[k]}
                 </option>
@@ -275,9 +379,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
               disabled={scriptBusy}
               onClick={generateScript}
             >
-              {scriptBusy
-                ? "Writing script…"
-                : "Generate AI voiceover script"}
+              {scriptBusy ? "Writing script…" : "Generate AI voiceover script"}
             </button>
           </div>
           {scriptNote && <p role="status">{scriptNote}</p>}
@@ -337,6 +439,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
         {codec((audio && voice) || !!mood) ? (
           <button
             className="primary wide"
+            disabled={producing}
             onClick={async () => {
               stopPreview();
               const c = new AbortController();
@@ -350,11 +453,14 @@ export function Living({ book, link }: { book: Book; link: string }) {
                     {
                       ...book,
                       pages: book.pages.map((p, i) =>
-                        takes[i] ? { ...p, voice: takes[i] } : p,
+                        tracks[i] ? { ...p, voice: tracks[i] } : p,
                       ),
                     },
                     {
                       ratio,
+                      motion,
+                      effect,
+                      useSample: !language,
                       audio,
                       mood: mood || undefined,
                       volume: volume / 100,

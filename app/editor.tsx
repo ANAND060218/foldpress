@@ -62,7 +62,11 @@ import { createRoom, type User } from "@/lib/cloud";
 import { Art, Dialog, PrintDialog, err } from "./ui";
 import { templates, design, applyTemplate } from "@/lib/templates";
 import { finishes, styleDataUrl } from "@/lib/photoComic";
+import { LiveSurface, type LiveRoom } from "./liveSketch";
+import { Library, Look } from "./studio";
+import "./studio.css";
 import { LayerControls } from "./layerControls";
+import { Cutout } from "./cutout";
 import { Script } from "./script";
 import { AiPanel } from "./aiPanel";
 const tools = [
@@ -83,6 +87,7 @@ export type EditorProps = {
   user: User | null;
   login: () => void;
   remote?: {
+    live?: LiveRoom;
     pos: number;
     back: () => void;
     chat: React.ReactNode;
@@ -728,6 +733,9 @@ export function Editor({
                 onPointerUp={up}
               >
                 <div dangerouslySetInnerHTML={{ __html: svg }} />
+                {remote?.live && (
+                  <LiveSurface room={remote.live} existing={p.layers} />
+                )}
                 {s && !s.locked && !s.hidden && s.kind !== "pen" && !draft && (
                   <div
                     className="layerBox"
@@ -953,8 +961,18 @@ export function Editor({
                           add(
                             layer("bubble", {
                               style: st,
-                              w: st === "circle" ? 185 : st === "heart" ? 230 : 250,
-                              h: st === "circle" ? 150 : st === "heart" ? 150 : 108,
+                              w:
+                                st === "circle"
+                                  ? 185
+                                  : st === "heart"
+                                    ? 230
+                                    : 250,
+                              h:
+                                st === "circle"
+                                  ? 150
+                                  : st === "heart"
+                                    ? 150
+                                    : 108,
                             }),
                           )
                         }
@@ -1062,6 +1080,7 @@ export function Editor({
           )}
           {panel === "Shapes" && (
             <div className="row">
+              <Library add={add} notify={notify} />
               <strong style={{ width: "100%" }}>Shapes</strong>
               {(["rect", "oval", "arrow", "star"] as const).map((k) => (
                 <button
@@ -1175,6 +1194,9 @@ export function Editor({
               </label>
               {s && s.kind === "photo" && s.src && (
                 <>
+                  <button disabled={s.locked} onClick={() => pop("cutout")}>
+                    Remove background
+                  </button>
                   <small className="eyebrow">
                     Convert selected photo style
                   </small>
@@ -1211,7 +1233,7 @@ export function Editor({
               {s && (
                 <>
                   <div className="row">
-                    <strong>{s.kind}</strong>
+                    <strong>{s.role || s.asset || s.stamp || s.kind}</strong>
                     <button
                       title="Lock"
                       onClick={() => edit({ locked: !s.locked })}
@@ -1285,6 +1307,12 @@ export function Editor({
                           </button>
                         </>
                       )}
+                      {s.kind === "photo" && s.src && (
+                        <button onClick={() => pop("cutout")}>
+                          Remove background
+                        </button>
+                      )}
+                      {s.asset && <Look l={s} edit={edit} notify={notify} />}
                       <LayerControls
                         key={s.id}
                         layer={s}
@@ -1293,7 +1321,7 @@ export function Editor({
                         replace={(layers) => patch({ layers })}
                         notify={notify}
                       />
-                      {s.kind !== "photo" && (
+                      {!s.asset && s.kind !== "photo" && (
                         <label className="row spread">
                           Colour
                           <input
@@ -1321,7 +1349,8 @@ export function Editor({
                         ] as const
                       ).map(([name, key, min, max]) =>
                         (s.kind === "pen" && (key === "w" || key === "h")) ||
-                        (s.kind === "photo" && key === "size") ? null : (
+                        ((s.asset || s.kind === "photo") &&
+                          key === "size") ? null : (
                           <label key={name}>
                             {name} · {Math.round(s[key] * 100) / 100}
                             <input
@@ -1371,7 +1400,8 @@ export function Editor({
                     onClick={() => pick(l.id)}
                   >
                     {l.locked ? <Lock /> : l.hidden ? <EyeOff /> : <Layers />}
-                    {l.kind} {p.layers.length - j}
+                    {l.role || l.asset || l.stamp || l.kind}{" "}
+                    {p.layers.length - j}
                   </button>
                 ))}
             </>
@@ -1469,6 +1499,13 @@ export function Editor({
             </section>
           ))}
         </Dialog>
+      )}
+      {modal === "cutout" && s?.src && (
+        <Cutout
+          src={s.src}
+          close={() => pop("")}
+          apply={(src) => edit({ src })}
+        />
       )}
       {modal === "print" && <PrintDialog book={book} close={() => pop("")} />}
       {modal === "team" && (

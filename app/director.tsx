@@ -6,10 +6,14 @@ import {
   langs,
   localStory,
   composeStory,
+  rewritten,
   translatable,
   localized,
   type Lang,
 } from "@/lib/director";
+import { cast } from "./studio";
+import { layer } from "@/lib/book";
+import { Dictate } from "./dictate";
 import { Dialog, Art, err } from "./ui";
 export function Director({
   book,
@@ -29,9 +33,32 @@ export function Director({
     [busy, wait] = useState(false),
     [draft, preview] = useState<Book>(),
     [msg, info] = useState("");
-  const writing = kind === "story";
+  const [members] = useState(cast),
+    [actor, pick] = useState("");
+  function direct(input: unknown) {
+    const b = composeStory(book, input),
+      chosen = members.find((m) => m.role === actor);
+    if (chosen)
+      b.pages.forEach((p, i) =>
+        p.layers.unshift(
+          layer("star", {
+            ...chosen,
+            id: crypto.randomUUID(),
+            x: i % 2 ? 60 : 215,
+            y: 245,
+            w: 155,
+            h: 155,
+            flipX: i % 2 === 0,
+          }),
+        ),
+      );
+    return b;
+  }
+  const writing = kind === "story",
+    rewrite = kind === "rewrite";
   function select(k: string) {
     open(k);
+    type("");
     preview(undefined);
     info("");
     set(k === "translate" ? "hi" : "en");
@@ -55,7 +82,12 @@ export function Director({
         body: JSON.stringify(
           writing
             ? { task: kind, language, text, tone }
-            : { task: kind, language, lines: plan!.lines },
+            : {
+                task: kind,
+                language,
+                lines: plan!.lines,
+                ...(rewrite ? { instruction: text } : {}),
+              },
         ),
       });
       const data = await res.json();
@@ -69,35 +101,43 @@ export function Director({
         );
       preview(
         writing
-          ? composeStory(book, data.answer)
-          : plan!.save(language, data.answer),
+          ? direct(data.answer)
+          : rewrite
+            ? rewritten(book, language, data.answer)
+            : plan!.save(language, data.answer),
       );
       info("Bedrock draft · Review every page before accepting.");
     } catch (e) {
       if (writing) {
-        preview(composeStory(book, localStory(text, language)));
+        preview(direct(localStory(text, language)));
         info(
           err(e) +
             " Local storyboard prompts only. Complete the story and descriptions yourself.",
         );
       } else
-        info(
-          err(e) + " Translation unavailable. Your original stays unchanged.",
-        );
+        info(err(e) + " Request incomplete. Your original stays unchanged.");
     } finally {
       wait(false);
     }
   }
-  const view = draft && (writing ? draft : localized(draft, language));
+  const view =
+    draft && (writing || rewrite ? draft : localized(draft, language));
   return (
     <>
       <div className="directorButtons">
         <button onClick={() => select("story")}>Story Director</button>
+        <button onClick={() => select("rewrite")}>Rewrite book</button>
         <button onClick={() => select("translate")}>Translate Book</button>
       </div>
       {kind && (
         <Dialog
-          title={writing ? "Story Director" : "Translate Book"}
+          title={
+            writing
+              ? "Story Director"
+              : rewrite
+                ? "Rewrite book"
+                : "Translate Book"
+          }
           close={() => {
             if (!busy) select("");
           }}
@@ -126,7 +166,9 @@ export function Director({
                     notify(
                       writing
                         ? "Storyboard applied. Undo to restore."
-                        : "Translation saved. Open the reader to switch languages.",
+                        : rewrite
+                          ? "Rewrite applied. Check your recordings. Undo to restore."
+                          : "Translation saved. Open the reader to switch languages.",
                     );
                   }}
                 >
@@ -161,6 +203,37 @@ export function Director({
                   </label>
                 </>
               )}
+              {rewrite && (
+                <label>
+                  Editing instruction
+                  <textarea
+                    maxLength={400}
+                    value={text}
+                    onChange={(e) => type(e.target.value)}
+                    placeholder="Make the story funny, with short lines and a surprising ending."
+                  />
+                </label>
+              )}
+              {writing && !!members.length && (
+                <label>
+                  Recurring character
+                  <select value={actor} onChange={(e) => pick(e.target.value)}>
+                    <option value="">No extra character</option>
+                    {members.map((v) => (
+                      <option key={v.role}>{v.role}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {(writing || rewrite) && (
+                <Dictate
+                  lang={language}
+                  append={(t) =>
+                    type((v) => (v + " " + t).trim().slice(0, 400))
+                  }
+                  notify={info}
+                />
+              )}
               <label>
                 Target language
                 <select
@@ -179,13 +252,17 @@ export function Director({
               <p>
                 {writing
                   ? "Accept replaces all eight pages and recordings. Undo restores your previous book."
-                  : "Saves a language track. Credits, original wording and layout stay intact."}
+                  : rewrite
+                    ? "Rewrites the title and wording. Artwork and recordings stay. Old translation tracks are cleared on acceptance. Undo restores them."
+                    : "Saves a language track. Credits, original wording and layout stay intact."}
               </p>
               <p className="muted">
                 {online
                   ? writing
                     ? "Only your prompt, tone and language go to Bedrock."
-                    : "Sends title, captions, visible dialogue, descriptions and voiceover text to Bedrock."
+                    : rewrite
+                      ? "Sends your instruction and the book’s visible script to Bedrock."
+                      : "Sends title, captions, visible dialogue, descriptions and voiceover text to Bedrock."
                   : writing
                     ? "Local outline mode. Sign in for cloud writing."
                     : "Sign in and connect for translation."}
@@ -193,14 +270,21 @@ export function Director({
               {msg && <p role="alert">{msg}</p>}
               <button
                 className="primary wide"
-                disabled={busy || (writing ? !text.trim() : !online)}
+                disabled={
+                  busy ||
+                  (writing
+                    ? !text.trim()
+                    : !online || (rewrite && !text.trim()))
+                }
                 onClick={generate}
               >
                 {busy
                   ? "Preparing eight pages…"
                   : writing
                     ? "Create 8-page preview"
-                    : "Preview translation"}
+                    : rewrite
+                      ? "Preview rewrite"
+                      : "Preview translation"}
               </button>
             </>
           )}

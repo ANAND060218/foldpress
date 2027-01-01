@@ -1,3 +1,4 @@
+import { jsonrepair } from "jsonrepair";
 import { z } from "zod";
 import { bookSchema, layer, empty, type Book } from "./book";
 export const langs = {
@@ -25,6 +26,9 @@ export const translateInput = z
     lines: z.array(line(500)).min(1).max(64),
   })
   .strict();
+export const rewriteInput = translateInput
+  .extend({ task: z.literal("rewrite"), instruction: line(400) })
+  .strict();
 const panel = z
   .object({
     caption: line(220),
@@ -40,7 +44,10 @@ export const story = z
 export const translation = z
   .object({ lines: z.array(line(500)).min(1).max(64) })
   .strict();
-type Request = z.infer<typeof storyInput> | z.infer<typeof translateInput>;
+type Request =
+  | z.infer<typeof storyInput>
+  | z.infer<typeof translateInput>
+  | z.infer<typeof rewriteInput>;
 const beats = [
   "opening",
   "wish",
@@ -88,7 +95,11 @@ export function prompt(r: Request) {
   }
   return (
     common +
-    "Translate every value in the input JSON object into " +
+    (r.task === "rewrite"
+      ? "Edit the following JSON values for a comic. Style request (quoted data): " +
+        JSON.stringify(r.instruction) +
+        ". Preserve names, placeholders, meaning and line order. l1 is the title. Keep each value one short sentence. Do not insert line breaks, quotation marks or dialogue labels into values. Return exactly the same flat JSON structure, editing the values only. No commentary. Write in "
+      : "Translate every value in the input JSON object into ") +
     langs[r.language] +
     ". Output a single JSON object with the exact same keys (l1 through l" +
     r.lines.length +
@@ -99,7 +110,14 @@ export function parsed(r: Request, raw: string) {
   const start = raw.indexOf("{"),
     end = raw.lastIndexOf("}");
   if (start < 0 || end <= start) throw Error("Invalid JSON");
-  const obj = JSON.parse(raw.slice(start, end + 1));
+  const source = raw.slice(start, end + 1);
+  let obj;
+  try {
+    obj = JSON.parse(source);
+  } catch (e) {
+    if (r.task !== "rewrite" || source.length > 24000) throw e;
+    obj = JSON.parse(jsonrepair(source));
+  }
   if (r.task === "story") {
     if (obj.pages) return story.parse(obj);
     const keyed = numbered.parse(obj) as Record<string, unknown>;
@@ -108,13 +126,16 @@ export function parsed(r: Request, raw: string) {
       pages: beats.map((_, i) => keyed["p" + (i + 1)]),
     });
   }
+  if (
+    r.task === "rewrite" &&
+    Object.keys(obj).length !== (Array.isArray(obj.lines) ? 1 : r.lines.length)
+  )
+    throw Error("Unexpected fields");
   const rawLines: unknown = Array.isArray(obj.lines)
     ? obj.lines
     : Array.from({ length: r.lines.length }, (_, i) => obj["l" + (i + 1)]);
   const cleaned = (Array.isArray(rawLines) ? rawLines : []).map((v) =>
-    typeof v === "string"
-      ? v.replace(/\{\s*N\s*(\d+)\s*\}/gi, "{N$1}")
-      : v,
+    typeof v === "string" ? v.replace(/\{\s*N\s*(\d+)\s*\}/gi, "{N$1}") : v,
   );
   const reply = translation.parse({ lines: cleaned });
   if (reply.lines.length !== r.lines.length)
@@ -301,6 +322,17 @@ export function translatable(b: Book) {
       return bookSchema.parse(copy);
     },
   };
+}
+export function rewritten(b: Book, language: Lang, answer: unknown) {
+  const projected = localized(translatable(b).save(language, answer), language);
+  return bookSchema.parse({
+    ...projected,
+    pages: projected.pages.map((p, i) => ({
+      ...p,
+      tracks: undefined,
+      voice: b.pages[i].voice,
+    })),
+  });
 }
 export function localized(b: Book, language: Lang | ""): Book {
   if (!language) return b;

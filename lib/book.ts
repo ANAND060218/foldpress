@@ -1,3 +1,4 @@
+import { library } from "./studio";
 import { z } from "zod";
 export const W = 420,
   H = 594;
@@ -241,6 +242,18 @@ export const nodeSchema = z
     fill: z.boolean(),
     style: z.enum(styles).optional(),
     stamp: z.enum(stamps).optional(),
+    asset: z
+      .string()
+      .refine((s) => library.includes(s))
+      .optional(),
+    skin: color.optional(),
+    hair: color.optional(),
+    accent: color.optional(),
+    face: z.enum(["Happy", "Laugh", "Wow", "Sad"]).optional(),
+    pose: z.enum(["Stand", "Wave", "Run", "Cheer"]).optional(),
+    shade: z.number().int().min(-65).max(65).optional(),
+    inks: z.record(z.string().regex(/^[0-9]{1,3}$/), color).optional(),
+    role: z.string().max(25).optional(),
     italic: z.boolean().optional(),
     flipX: z.boolean().optional(),
     flipY: z.boolean().optional(),

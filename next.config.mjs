@@ -1,4 +1,26 @@
-import { readFileSync } from "node:fs";
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  copyFileSync,
+  readdirSync,
+  existsSync,
+} from "node:fs";
+import { gzipSync } from "node:zlib";
+// Serve the installed vision runtime locally. Only cutout users load WebAssembly.
+const wasm = "node_modules/@mediapipe/tasks-vision/wasm";
+if (existsSync(wasm)) {
+  mkdirSync("public/vision", { recursive: true });
+  for (const file of readdirSync(wasm))
+    if (/\.(js|wasm)$/.test(file)) {
+      copyFileSync(wasm + "/" + file, "public/vision/" + file);
+      if (file.endsWith(".wasm"))
+        writeFileSync(
+          "public/vision/" + file + ".bin",
+          gzipSync(readFileSync(wasm + "/" + file)),
+        );
+    }
+}
 const config = readFileSync("amplify.jsonc", "utf8");
 export default {
   devIndicators: false,

@@ -92,15 +92,32 @@ const sections = {
         </p>
         <h3>AI and speech</h3>
         <p>
-          Cloud suggestions run only when you request them in Ask AI or the
-          Voice story tools. Amazon Bedrock Mantle uses google.gemma-3-4b-it on
-          this preview. Depending on the tool, the request contains a prompt and
-          page context, selected text, a visible page image for description or
-          visible story text for translation. Never include sensitive material.
+          Cloud suggestions run on request in Ask AI, Voice and Living Comic.
+          Amazon Bedrock Mantle uses google.gemma-3-4b-it on this preview.
+          Depending on the tool, the request contains a prompt and page context,
+          selected text, a visible page image for description or visible story
+          text for translation or rewriting. Never include sensitive material.
           FoldPress records usage slots separately from drafts. Your private
           messages and login details are outside the story input. Local
           templates and filters run in your browser. Dictation and synthetic
           voices may use a browser provider’s servers.
+        </p>
+        <h3>Art, live sketches and video voices</h3>
+        <p>
+          Saved cast presets stay in this browser, even after sign-out.{" "}
+          <a href="/credits/art.txt">Art credits</a>. Portrait cutout runs on
+          your device. In regular rooms, members on the same page can see your
+          pointer and live strokes. The server holds each member's latest
+          overlay. It becomes hidden from peers after inactivity and may remain
+          in the database after an interrupted session. Only the page artist can
+          merge strokes.
+        </p>
+        <p>
+          Preview voice and Narrate all pages send the selected lines, voice and
+          language to Amazon Polly in US East (N. Virginia). A server cache can
+          reuse generated clips for ten minutes. The usage ledger stores account
+          and slot information. Review the voices and obtain permission before
+          sharing your video.
         </p>
         <h3>Control your data</h3>
         <p>

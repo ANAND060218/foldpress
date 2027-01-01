@@ -1,3 +1,4 @@
+import { assetArt } from "./studio";
 import {
   anchors,
   themes,
@@ -582,7 +583,9 @@ function stampArt(kind: NonNullable<Layer["stamp"]>, c: string): string {
       );
   }
 }
-export function drawLayer(l: Layer) {
+type PoseFrame = { frame: number; talking: boolean; speaker?: string };
+export function drawLayer(l: Layer, pose?: PoseFrame | number) {
+  const anim = typeof pose === "object" ? pose : undefined;
   if (l.hidden) return "";
   const { w, h, color: c, size: z } = l;
   let s = "",
@@ -617,7 +620,11 @@ export function drawLayer(l: Layer) {
   if (l.kind === "star")
     s = group(
       "scale(" + w / 100 + " " + h / 100 + ")",
-      l.stamp ? stampArt(l.stamp, c) : star(50, 50, 50, c),
+      l.asset
+        ? assetArt(l, anim?.frame, anim?.talking && anim.speaker === l.id)
+        : l.stamp
+          ? stampArt(l.stamp, c)
+          : star(50, 50, 50, c),
     );
   if (l.kind === "arrow")
     s = stroke(
@@ -856,11 +863,12 @@ export function drawLayer(l: Layer) {
       lines = wrap(l.text, innerW, fontSize, face, l.bold, l.tracking);
     }
     const totalH = lines.length * fontSize * leading;
-    const startY = shapeStyle
-      ? Math.max(padY, (h - totalH) / 2)
-      : 5;
+    const startY = shapeStyle ? Math.max(padY, (h - totalH) / 2) : 5;
     const align =
-      l.align || (["heart", "circle", "cloud", "oval"].includes(shapeStyle) ? "center" : "left");
+      l.align ||
+      (["heart", "circle", "cloud", "oval"].includes(shapeStyle)
+        ? "center"
+        : "left");
     s +=
       '<g font-style="' +
       (l.italic ? "italic" : "normal") +
@@ -875,11 +883,7 @@ export function drawLayer(l: Layer) {
             fontSize,
             face,
             l.bold ? 700 : 400,
-            align === "center"
-              ? "middle"
-              : align === "right"
-                ? "end"
-                : "start",
+            align === "center" ? "middle" : align === "right" ? "end" : "start",
             l.tracking ?? 0,
           ),
         )
@@ -955,6 +959,7 @@ export function pageSVG(
   index: number,
   guide = false,
   skipInk = false,
+  anim?: PoseFrame,
 ) {
   const p = b.pages[index],
     c = themes[b.theme],
@@ -1013,7 +1018,7 @@ export function pageSVG(
         ),
       )
       .join("");
-  if (!skipInk) content += p.layers.map(drawLayer).join("");
+  if (!skipInk) content += p.layers.map((l) => drawLayer(l, anim)).join("");
   const by = p.by || (a ? b.author : "");
   if (by)
     content +=

@@ -1,0 +1,8 @@
+FoldPress original cast and poses · FoldPress contributors.
+300 illustrations from Google Noto Emoji via Iconify @iconify-json/noto 1.2.10.
+Copyright Google Inc. Distributed under the Apache License 2.0.
+https://github.com/googlefonts/noto-emoji
+The editor can transform these illustrations by changing colors, shade and scale.
+MediaPipe Tasks Vision and Selfie Segmenter · Google, Apache 2.0.
+https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter
+License text at /credits/apache-2.txt
