@@ -127,12 +127,17 @@ export function Reader({
   const f = useRef<PageFlip | null>(null),
     speaker = useRef<SpeechSynthesisUtterance | null>(null),
     player = useRef<HTMLAudioElement | null>(null),
+    inlineAudio = useRef<HTMLAudioElement | null>(null),
     run = useRef(0),
     timer = useRef(0);
   const [voices, updateVoices] = useState<SpeechSynthesisVoice[]>([]),
     [voice, chooseVoice] = useState(""),
     [speed, setSpeed] = useState(1);
   const narrated = book.id === "home" && location.hash === "#read/home";
+  useEffect(() => {
+    if (player.current) player.current.playbackRate = speed;
+    if (inlineAudio.current) inlineAudio.current.playbackRate = speed;
+  }, [speed, i]);
   useEffect(() => {
     const synth = window.speechSynthesis;
     if (!synth) return;
@@ -436,7 +441,19 @@ export function Reader({
           {book.pages[i].voice && (
             <div className="row voiceReader">
               <span>Artist narration · {i + 1}</span>
-              <audio key={i} src={book.pages[i].voice} controls onPlay={stop} />
+              <audio
+                ref={inlineAudio}
+                key={i}
+                src={book.pages[i].voice}
+                controls
+                onLoadedMetadata={(e) => {
+                  e.currentTarget.playbackRate = speed;
+                }}
+                onPlay={(e) => {
+                  stop();
+                  e.currentTarget.playbackRate = speed;
+                }}
+              />
             </div>
           )}
           {edition && (
@@ -479,12 +496,15 @@ export function Reader({
                 const v = Number(e.target.value);
                 setSpeed(v);
                 if (player.current) player.current.playbackRate = v;
+                if (inlineAudio.current) inlineAudio.current.playbackRate = v;
+                if (playing && !player.current?.src) speak(i);
               }}
             >
               <option value={0.75}>0.75×</option>
               <option value={1}>1×</option>
               <option value={1.25}>1.25×</option>
               <option value={1.5}>1.5×</option>
+              <option value={2}>2×</option>
             </select>
             <button onClick={() => (playing ? stop() : speak(i))}>
               {playing ? <Square /> : <Headphones />}

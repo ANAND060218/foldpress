@@ -465,8 +465,10 @@ export function accessible(p: Page) {
       .map((l) => l.text),
     p.text,
   ]
+    .map((s) => s.trim())
     .filter(Boolean)
-    .join(" · ");
+    .map((s) => (/[.!?।]$/.test(s) ? s : s + "."))
+    .join(" ");
 }
 export function cloneBook(book: Book): Book {
   return { ...structuredClone(book), id: uuid() };
