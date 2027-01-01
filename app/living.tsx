@@ -87,6 +87,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
       ).slice(0, 380);
       const token = (await backend?.auth.getSession())?.data?.session
         ?.access_token;
+      let reason = "";
       if (token) {
         const res = await fetch("/api/assist", {
           method: "POST",
@@ -101,7 +102,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
             tone: "warm",
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data?.answer?.pages?.length === 8) {
           set(
             data.answer.pages.map(
@@ -116,13 +117,30 @@ export function Living({ book, link }: { book: Book; link: string }) {
           );
           return;
         }
+        reason = String(data?.message || "HTTP " + res.status);
       }
-      const fallback = localStory(seed, scriptLang);
-      set(fallback.pages.map((p) => p.voiceover || p.caption));
+      const cleanLines = book.pages.map((p, i) => {
+        const speech = p.layers
+          .filter(
+            (l) => !l.hidden && (l.kind === "bubble" || l.kind === "text"),
+          )
+          .map((l) => l.text.trim())
+          .filter(Boolean)
+          .join(" ");
+        const cap = (p.voiceover || p.text || "").trim();
+        if (i === 0)
+          return [book.title.trim(), cap, speech].filter(Boolean).join(". ");
+        return (
+          [cap, speech].filter(Boolean).join(" ") ||
+          p.alt.trim() ||
+          `Page ${i + 1}`
+        );
+      });
+      set(cleanLines);
       setScriptNote(
         token
-          ? "Using local draft script right now (cloud AI unavailable)."
-          : "Draft script ready locally. Sign in for AI-written scripts.",
+          ? "Using clean local script from your pages (" + reason + ")."
+          : "Using clean local script from your pages. Sign in for AI-written scripts.",
       );
     } catch (e) {
       setScriptNote(

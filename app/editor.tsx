@@ -249,7 +249,10 @@ export function Editor({
         e.preventDefault();
         undo(e.shiftKey);
       }
-      if (s && !s.locked && e.key === "Delete") remove();
+      if (s && !s.locked && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault();
+        remove();
+      }
       if (s && !s.locked && e.key.startsWith("Arrow")) {
         e.preventDefault();
         const d = e.shiftKey ? 10 : 1;
@@ -922,10 +925,6 @@ export function Editor({
               <button className="wide" onClick={() => add(layer("text"))}>
                 <Type />
                 Add text box
-              </button>
-              <button className="wide" onClick={() => add(layer("bubble"))}>
-                <MessageCircle />
-                Speech bubble
               </button>
               <label>
                 Bubble shapes ({styles.length})

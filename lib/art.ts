@@ -823,23 +823,61 @@ export function drawLayer(l: Layer) {
     s = box(0, 0, w, h, bg, l.weight ? pen : "");
   if (l.kind === "text" || l.kind === "bubble") {
     const face = l.style === "typewriter" ? "monospace" : l.font;
+    const shapeStyle = l.kind === "bubble" ? l.style || "speech" : "";
+    const padX =
+      shapeStyle === "heart"
+        ? Math.max(22, w * 0.2)
+        : shapeStyle === "circle"
+          ? Math.max(20, w * 0.16)
+          : shapeStyle === "cloud"
+            ? Math.max(20, w * 0.15)
+            : shapeStyle === "oval"
+              ? Math.max(18, w * 0.13)
+              : 13;
+    const padY =
+      shapeStyle === "heart"
+        ? Math.max(18, h * 0.24)
+        : shapeStyle === "cloud" || shapeStyle === "oval"
+          ? Math.max(12, h * 0.16)
+          : shapeStyle === "circle"
+            ? Math.max(14, h * 0.14)
+            : 8;
+    const innerW = Math.max(24, w - padX * 2);
+    const innerH = Math.max(20, h - padY * 2);
+    const leading = l.leading ?? 1.15;
+    let fontSize = z;
+    let lines = wrap(l.text, innerW, fontSize, face, l.bold, l.tracking);
+    while (
+      shapeStyle &&
+      fontSize > 10 &&
+      lines.length * fontSize * leading > innerH
+    ) {
+      fontSize = Math.max(10, fontSize - 1.5);
+      lines = wrap(l.text, innerW, fontSize, face, l.bold, l.tracking);
+    }
+    const totalH = lines.length * fontSize * leading;
+    const startY = shapeStyle
+      ? Math.max(padY, (h - totalH) / 2)
+      : 5;
+    const align =
+      l.align || (["heart", "circle", "cloud", "oval"].includes(shapeStyle) ? "center" : "left");
     s +=
       '<g font-style="' +
       (l.italic ? "italic" : "normal") +
       '">' +
-      wrap(l.text, w - 26, z, face, l.bold, l.tracking)
+      lines
         .map((v, j) =>
           text(
-            l.align === "center" ? w / 2 : l.align === "right" ? w - 13 : 13,
-            z * (1 + j * (l.leading ?? 1.15)) + 5,
+            align === "center" ? w / 2 : align === "right" ? w - padX : padX,
+            startY + fontSize * (0.9 + j * leading),
             v,
             c,
-            z,
+            fontSize,
             face,
             l.bold ? 700 : 400,
-            l.align === "center"
+            align === "center"
               ? "middle"
-              : l.align === "right"
+              : align === "right"
                 ? "end"
                 : "start",
             l.tracking ?? 0,
