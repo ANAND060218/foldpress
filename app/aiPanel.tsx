@@ -60,7 +60,10 @@ export function AiPanel({
       .then((d) => {
         setCloudOn(!!d?.enabled);
         const m = String(d?.model || "");
-        if (/kimi-k2\.5/i.test(m)) setModelLabel("Kimi K2.5 · Bedrock");
+        if (/gemma-3-4b/i.test(m)) setModelLabel("Gemma 3 4B · Bedrock");
+        else if (/gemma-3-12b/i.test(m)) setModelLabel("Gemma 3 12B · Bedrock");
+        else if (/gemma-3-27b/i.test(m)) setModelLabel("Gemma 3 27B · Bedrock");
+        else if (/kimi-k2\.5/i.test(m)) setModelLabel("Kimi K2.5 · Bedrock");
         else if (/nova-lite/i.test(m)) setModelLabel("Nova Lite · Bedrock");
         else if (m) setModelLabel(m);
       })
