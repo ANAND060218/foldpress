@@ -108,7 +108,8 @@ export function Reader({
     run = useRef(0),
     timer = useRef(0);
   const [voices, updateVoices] = useState<SpeechSynthesisVoice[]>([]),
-    [voice, chooseVoice] = useState("");
+    [voice, chooseVoice] = useState(""),
+    [speed, setSpeed] = useState(1);
   const narrated = book.id === "home" && location.hash === "#read/home";
   useEffect(() => {
     const synth = window.speechSynthesis;
@@ -187,6 +188,7 @@ export function Reader({
           available.find((v) => v.lang.startsWith(lang) && v.localService) ||
           available.find((v) => v.lang.startsWith(lang));
         utter.lang = selected?.lang || lang;
+        utter.rate = speed;
         if (selected) utter.voice = selected;
         speaker.current = utter;
         timer.current = window.setTimeout(failed, 5500);
@@ -222,6 +224,7 @@ export function Reader({
         say();
       };
       a.src = src;
+      a.playbackRate = speed;
       a.onended = () => {
         if (!handled) {
           handled = true;
@@ -403,6 +406,21 @@ export function Reader({
                 </button>
               </>
             )}
+            <select
+              aria-label="Reading speed"
+              className="speedSelect"
+              value={speed}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setSpeed(v);
+                if (player.current) player.current.playbackRate = v;
+              }}
+            >
+              <option value={0.75}>0.75×</option>
+              <option value={1}>1×</option>
+              <option value={1.25}>1.25×</option>
+              <option value={1.5}>1.5×</option>
+            </select>
             <button onClick={() => (playing ? stop() : speak(i))}>
               {playing ? <Square /> : <Headphones />}
               {playing ? "Stop" : "Read aloud"}

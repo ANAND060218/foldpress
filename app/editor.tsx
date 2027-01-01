@@ -111,7 +111,8 @@ export function Editor({
   const [tool, brush] = useState(initial.relay ? "Thread" : "Ink"),
     [size, width] = useState(5),
     [color, hue] = useState("#152e35"),
-    [draft, preview] = useState<Page>();
+    [draft, preview] = useState<Page>(),
+    [inlineEdit, setInlineEdit] = useState(false);
   const prev = useRef<Book[]>([]),
     next = useRef<Book[]>([]),
     pending = useRef(Promise.resolve()),
@@ -125,6 +126,7 @@ export function Editor({
     points: XY[];
     base: Page;
     active?: Page;
+    mode?: "move" | "resize";
   }>(null);
   const [query, search] = useState(""),
     [pack, category] = useState("");
@@ -274,6 +276,19 @@ export function Editor({
   };
   function down(e: React.PointerEvent) {
     if (!e.isPrimary || e.button !== 0 || draft) return;
+    const isResize = !!(e.target as Element).closest("[data-resize]");
+    if (isResize && s && !s.locked) {
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = {
+        id: s.id,
+        start: pointer(e),
+        points: [],
+        base: p,
+        mode: "resize",
+      };
+      return;
+    }
     const point = pointer(e),
       id =
         (e.target as Element)
@@ -287,11 +302,12 @@ export function Editor({
     }
     if (panel !== "Draw") {
       pick(id);
+      setInlineEdit(false);
       if (!hit || hit.locked) return;
       tab("Layers");
     } else if (p.layers.length >= 200) return notify("Delete a layer first.");
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id, start: point, points: [point], base: p };
+    drag.current = { id, start: point, points: [point], base: p, mode: "move" };
   }
   function move(e: React.PointerEvent) {
     const a = drag.current;
@@ -338,6 +354,18 @@ export function Editor({
           path: d,
         }),
       ];
+    } else if (a.mode === "resize") {
+      const dx = x - a.start[0],
+        dy = y - a.start[1];
+      layers = layers.map((l) =>
+        l.id === a.id
+          ? {
+              ...l,
+              w: pt(Math.max(28, Math.min(420, l.w + dx))),
+              h: pt(Math.max(24, Math.min(594, l.h + dy))),
+            }
+          : l,
+      );
     } else
       layers = layers.map((l) =>
         l.id === a.id
@@ -669,16 +697,85 @@ export function Editor({
             >
               <div
                 className={"surface " + (panel === "Draw" ? "drawing" : "")}
+                style={{ position: "relative" }}
                 onPointerDown={down}
                 onPointerMove={move}
+                onDoubleClick={(e) => {
+                  const id =
+                    (e.target as Element)
+                      .closest("[data-layer]")
+                      ?.getAttribute("data-layer") || "";
+                  const hit = p.layers.find((l) => l.id === id);
+                  if (
+                    hit &&
+                    !hit.locked &&
+                    ["text", "bubble"].includes(hit.kind)
+                  ) {
+                    pick(hit.id);
+                    setInlineEdit(true);
+                  }
+                }}
                 onPointerCancel={(e) => {
                   drag.current = null;
                   const g = e.currentTarget.querySelector("[data-live]");
                   if (g) g.innerHTML = p.layers.map(drawLayer).join("");
                 }}
                 onPointerUp={up}
-                dangerouslySetInnerHTML={{ __html: svg }}
-              />
+              >
+                <div dangerouslySetInnerHTML={{ __html: svg }} />
+                {s &&
+                  !s.locked &&
+                  !s.hidden &&
+                  s.kind !== "pen" &&
+                  !draft && (
+                    <div
+                      className="layerBox"
+                      style={{
+                        left: `${(s.x / W) * 100}%`,
+                        top: `${(s.y / H) * 100}%`,
+                        width: `${(s.w / W) * 100}%`,
+                        height: `${(s.h / H) * 100}%`,
+                        pointerEvents: "none",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        data-resize="1"
+                        className="resizeHandle"
+                        aria-label="Drag to resize layer"
+                        title="Drag to resize"
+                        style={{ pointerEvents: "auto" }}
+                      />
+                    </div>
+                  )}
+                {inlineEdit &&
+                  s &&
+                  !s.locked &&
+                  ["text", "bubble"].includes(s.kind) && (
+                    <textarea
+                      autoFocus
+                      className="inlineEditor"
+                      aria-label="Edit text directly on page"
+                      maxLength={400}
+                      style={{
+                        left: `${Math.max(1, (s.x / W) * 100)}%`,
+                        top: `${Math.max(1, (s.y / H) * 100)}%`,
+                        width: `${Math.max(24, Math.min(96, (s.w / W) * 100))}%`,
+                        height: `${Math.max(10, (s.h / H) * 100)}%`,
+                      }}
+                      value={s.text}
+                      onChange={(e) => edit({ text: e.target.value })}
+                      onBlur={() => setInlineEdit(false)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setInlineEdit(false);
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          setInlineEdit(false);
+                        }
+                      }}
+                    />
+                  )}
+              </div>
             </div>
           </div>
           {warnings.some(

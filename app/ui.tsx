@@ -288,6 +288,36 @@ export function PrintDialog({
           ? "Preparing…"
           : "Download " + (paper === "Story" ? "PNG" : "PDF")}
       </button>
+      <button
+        className="wide"
+        disabled={loading}
+        onClick={async () => {
+          wait(true);
+          fail("");
+          try {
+            const { exportBook } = await import("@/lib/export");
+            const { download } = await import("@/lib/storage");
+            const urlForQr = released ? publicURL : "";
+            for (const fmt of ["A4", "Letter", "Reading", "Story"] as const) {
+              await exportBook(book, fmt, finish, marks, urlForQr);
+              await new Promise((r) => setTimeout(r, 250));
+            }
+            download(
+              new Blob([JSON.stringify(book)], { type: "application/json" }),
+              `${book.title}.json`,
+            );
+          } catch (e) {
+            fail(err(e));
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <Download />
+        {loading
+          ? "Exporting all formats…"
+          : "Export all 5 formats (A4 + Letter + PDF + Story PNG + JSON)"}
+      </button>
     </Dialog>
   );
 }
