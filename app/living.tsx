@@ -1,7 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { type Book } from "../lib/book";
-import { moods, type Mood } from "@/lib/music";
+import { moods, renderLoop, type Mood } from "@/lib/music";
 import { Recorder } from "./audio";
 import { codec, living } from "../lib/living";
 import { download } from "../lib/storage";
@@ -10,7 +10,53 @@ import { langs, localStory, type Lang } from "@/lib/director";
 export function Living({ book, link }: { book: Book; link: string }) {
   const [mood, pick] = useState<Mood | "">(""),
     [volume, level] = useState(30),
-    [duck, auto] = useState(true);
+    [duck, auto] = useState(true),
+    [previewing, setPreviewing] = useState(false);
+  const previewRef = useRef<{
+    ac: AudioContext;
+    src: AudioBufferSourceNode;
+    gain: GainNode;
+  } | null>(null);
+  function stopPreview() {
+    const p = previewRef.current;
+    previewRef.current = null;
+    if (p) {
+      try {
+        p.src.stop();
+      } catch {}
+      void p.ac.close();
+    }
+    setPreviewing(false);
+  }
+  function playPreview(nextMood: Mood) {
+    stopPreview();
+    const ac = new AudioContext();
+    const pcm = renderLoop(nextMood, ac.sampleRate);
+    const buffer = ac.createBuffer(1, pcm.length, ac.sampleRate);
+    buffer.getChannelData(0).set(pcm);
+    const src = ac.createBufferSource();
+    const gain = ac.createGain();
+    src.buffer = buffer;
+    src.loop = true;
+    gain.gain.value = Math.min(1, Math.max(0, volume / 100));
+    src.connect(gain);
+    gain.connect(ac.destination);
+    src.start();
+    void ac.resume();
+    previewRef.current = { ac, src, gain };
+    setPreviewing(true);
+  }
+  useEffect(() => {
+    if (previewRef.current) {
+      previewRef.current.gain.gain.value = Math.min(1, Math.max(0, volume / 100));
+    }
+  }, [volume]);
+  useEffect(() => {
+    return () => {
+      ref.current?.abort();
+      stopPreview();
+    };
+  }, []);
   const [takes, take] = useState<Record<number, string>>({});
   const [scriptBusy, setScriptBusy] = useState(false),
     [scriptNote, setScriptNote] = useState(""),
@@ -96,7 +142,6 @@ export function Living({ book, link }: { book: Book; link: string }) {
   const voice =
     book.pages.some((p, i) => p.voice || takes[i]) ||
     (book.id === "home" && location.hash === "#read/home");
-  useEffect(() => () => ref.current?.abort(), []);
   return (
     <details className="living">
       <summary>Living Comic · 9:16 video</summary>
@@ -132,7 +177,12 @@ export function Living({ book, link }: { book: Book; link: string }) {
           Music mood
           <select
             value={mood}
-            onChange={(e) => pick(e.target.value as Mood | "")}
+            onChange={(e) => {
+              const next = e.target.value as Mood | "";
+              pick(next);
+              if (!next) stopPreview();
+              else if (previewing) playPreview(next);
+            }}
           >
             <option value="">No music</option>
             {moods.map((m) => (
@@ -142,6 +192,12 @@ export function Living({ book, link }: { book: Book; link: string }) {
         </label>
         {mood && (
           <>
+            <button
+              type="button"
+              onClick={() => (previewing ? stopPreview() : playPreview(mood))}
+            >
+              {previewing ? "Stop music preview" : "Play music preview"}
+            </button>
             <label>
               Music volume · {volume}%
               <input
@@ -250,6 +306,7 @@ export function Living({ book, link }: { book: Book; link: string }) {
           <button
             className="primary wide"
             onClick={async () => {
+              stopPreview();
               const c = new AbortController();
               ref.current = c;
               report(0);
