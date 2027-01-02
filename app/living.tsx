@@ -1,13 +1,20 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { type Book } from "../lib/book";
-import { moods, renderLoop, type Mood } from "@/lib/music";
+import { genres, tracks, renderLoop, type Mood } from "@/lib/music";
 import { Recorder } from "./audio";
 import { codec, living, videoRatios, type VideoRatio } from "../lib/living";
 import { download } from "../lib/storage";
 import { backend } from "@/lib/cloud";
 import { Narrator, type Take } from "./narrator";
-import { effects, type Effect } from "@/lib/motion";
+import { MotionPreview } from "./motionPreview";
+import { transitions, type Transition } from "@/lib/transitions";
+import {
+  effects,
+  intensities,
+  type Intensity,
+  type Effect,
+} from "@/lib/motion";
 import { langs, localized, localStory, type Lang } from "@/lib/director";
 export function Living({ book, link }: { book: Book; link: string }) {
   const [track, choose] = useState<Lang | "">("");
@@ -92,8 +99,9 @@ function Movie({
   function playPreview(nextMood: Mood) {
     stopPreview();
     const ac = new AudioContext();
-    const pcm = renderLoop(nextMood, ac.sampleRate);
-    const buffer = ac.createBuffer(1, pcm.length, ac.sampleRate);
+    const rate = Math.min(24000, ac.sampleRate);
+    const pcm = renderLoop(nextMood, rate);
+    const buffer = ac.createBuffer(1, pcm.length, rate);
     buffer.getChannelData(0).set(pcm);
     const src = ac.createBufferSource();
     const gain = ac.createGain();
@@ -216,12 +224,14 @@ function Movie({
   }
   const [audio, sound] = useState(true),
     [seconds, time] = useState(3),
-    [slide, move] = useState(false),
+    [kind, move] = useState<Transition>("fade"),
+    [intensity, chooseIntensity] = useState<Intensity>("Medium"),
+    [genre, filter] = useState(""),
     [progress, report] = useState(-1),
     [track, captions] = useState(""),
     [error, warn] = useState("");
   const ref = useRef<AbortController | null>(null);
-  const tracks = book.pages.map((p, i) => {
+  const voiceTracks = book.pages.map((p, i) => {
     const t = clips[i];
     return (
       takes[i] ||
@@ -229,10 +239,16 @@ function Movie({
     );
   });
   const voice =
-    tracks.some(Boolean) ||
+    voiceTracks.some(Boolean) ||
     (!language && book.id === "home" && location.hash === "#read/home");
   return (
-    <details className="living">
+    <details
+      className="living"
+      onToggle={(e) => {
+        if (e.currentTarget === e.target && !e.currentTarget.open)
+          stopPreview();
+      }}
+    >
       <summary>Living Comic · video ({ratio})</summary>
       <p>
         Animated pages and subtitles.{" "}
@@ -260,6 +276,7 @@ function Movie({
         <label>
           Scene effect
           <select
+            aria-label="Scene effect"
             value={effect}
             onChange={(e) => setEffect(e.target.value as Effect)}
           >
@@ -268,6 +285,19 @@ function Movie({
             ))}
           </select>
         </label>
+        {effect !== "None" && (
+          <label>
+            Effect intensity
+            <select
+              value={intensity}
+              onChange={(e) => chooseIntensity(e.target.value as Intensity)}
+            >
+              {intensities.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="tick">
           <input
             type="checkbox"
@@ -287,16 +317,52 @@ function Movie({
         <label>
           Transition
           <select
-            value={slide ? "Slide" : "Fade"}
-            onChange={(e) => move(e.target.value === "Slide")}
+            aria-label="Transition"
+            value={kind}
+            onChange={(e) => move(e.target.value as Transition)}
           >
-            <option>Fade</option>
-            <option>Slide</option>
+            {Object.entries(transitions).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {progress < 0 && (
+          <MotionPreview
+            book={book}
+            scene={effect}
+            intensity={intensity}
+            kind={kind}
+            ratio={ratio}
+          />
+        )}
+        <label>
+          Music genre
+          <select
+            aria-label="Music genre"
+            value={genre}
+            onChange={(e) => {
+              filter(e.target.value);
+              if (
+                e.target.value &&
+                !tracks.some((t) => t.id === mood && t.genre === e.target.value)
+              ) {
+                stopPreview();
+                pick("");
+              }
+            }}
+          >
+            <option value="">All genres · {tracks.length} tracks</option>
+            {genres.map((g) => (
+              <option key={g}>{g}</option>
+            ))}
           </select>
         </label>
         <label>
-          Music mood
+          Music track
           <select
+            aria-label="Music mood"
             value={mood}
             onChange={(e) => {
               const next = e.target.value as Mood | "";
@@ -306,9 +372,13 @@ function Movie({
             }}
           >
             <option value="">No music</option>
-            {moods.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
+            {tracks
+              .filter((t) => !genre || t.genre === genre)
+              .map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.id} · {t.bpm} BPM
+                </option>
+              ))}
           </select>
         </label>
         {mood && (
@@ -453,7 +523,7 @@ function Movie({
                     {
                       ...book,
                       pages: book.pages.map((p, i) =>
-                        tracks[i] ? { ...p, voice: tracks[i] } : p,
+                        voiceTracks[i] ? { ...p, voice: voiceTracks[i] } : p,
                       ),
                     },
                     {
@@ -467,7 +537,8 @@ function Movie({
                       duck,
                       seconds,
                       subs,
-                      transition: slide ? "slide" : "fade",
+                      transition: kind,
+                      intensity,
                       link,
                     },
                     c.signal,

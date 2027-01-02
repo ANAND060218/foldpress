@@ -98,3 +98,77 @@
 .liveInk svg {
   display: block;
 }
+
+.castGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 48vh;
+  overflow: auto;
+}
+.castGrid > div {
+  border-radius: 12px;
+  border: 1px solid #1932372c;
+  overflow: hidden;
+}
+.castGrid .castPortrait {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: #f9f6ed;
+  overflow-wrap: anywhere;
+}
+.castGrid .castPortrait:hover {
+  background: #fee0ba;
+  color: #142e36;
+}
+.castGrid .castPortrait :is(img, svg) {
+  width: 78px !important;
+  height: 78px !important;
+  object-fit: contain;
+}
+.castActions {
+  display: flex;
+}
+.castActions button {
+  padding: 5px 2px;
+  min-height: 35px;
+  font-size: 11px;
+  flex: 1;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid #1635362a;
+}
+.castForm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.castForm > * {
+  grid-column: 1/-1;
+}
+.castForm label:nth-child(2),
+.castForm label:nth-child(3) {
+  grid-column: span 1;
+}
+.castForm input,
+.castForm select {
+  width: 100%;
+  min-width: 0;
+}
+.castExample {
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  padding: 10px;
+  background: repeating-conic-gradient(#ebe4d7 0 25%, #f8f6ee 0 50%) 0/20px 20px;
+}
+.castExample :is(img, svg) {
+  width: 155px !important;
+  height: 155px !important;
+  object-fit: contain;
+}

@@ -11,8 +11,8 @@ import {
   localized,
   type Lang,
 } from "@/lib/director";
-import { cast } from "./studio";
-import { layer } from "@/lib/book";
+import { useCast } from "./cast";
+import { place } from "@/lib/cast";
 import { Dictate } from "./dictate";
 import { Dialog, Art, err } from "./ui";
 export function Director({
@@ -33,25 +33,17 @@ export function Director({
     [busy, wait] = useState(false),
     [draft, preview] = useState<Book>(),
     [msg, info] = useState("");
-  const [members] = useState(cast),
-    [actor, pick] = useState("");
+  const { saved: members } = useCast();
+  const [actor, pick] = useState("");
   function direct(input: unknown) {
     const b = composeStory(book, input),
-      chosen = members.find((m) => m.role === actor);
+      chosen = members.find((m) => m.name === actor);
     if (chosen)
-      b.pages.forEach((p, i) =>
-        p.layers.unshift(
-          layer("star", {
-            ...chosen,
-            id: crypto.randomUUID(),
-            x: i % 2 ? 60 : 215,
-            y: 245,
-            w: 155,
-            h: 155,
-            flipX: i % 2 === 0,
-          }),
-        ),
-      );
+      b.pages.forEach((p, i) => {
+        const v = place(chosen, i % 2 ? 60 : 215, 245, 155);
+        if (v.asset) v.flipX = i % 2 === 0;
+        p.layers.unshift(v);
+      });
     return b;
   }
   const writing = kind === "story",
@@ -217,10 +209,16 @@ export function Director({
               {writing && !!members.length && (
                 <label>
                   Recurring character
-                  <select value={actor} onChange={(e) => pick(e.target.value)}>
+                  <select
+                    aria-label="Recurring character"
+                    value={actor}
+                    onChange={(e) => pick(e.target.value)}
+                  >
                     <option value="">No extra character</option>
                     {members.map((v) => (
-                      <option key={v.role}>{v.role}</option>
+                      <option key={v.name} value={v.name}>
+                        {v.name} · {v.tag}
+                      </option>
                     ))}
                   </select>
                 </label>

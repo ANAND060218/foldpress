@@ -1,5 +1,6 @@
 import { isActor } from "./studio";
-import { sceneEffect, speakingAt, type Effect } from "./motion";
+import { transition, type Transition } from "./transitions";
+import { sceneEffect, speakingAt, type Effect, type Intensity } from "./motion";
 import type { Book } from "./book";
 import { wrap } from "./art";
 import { raster } from "./export";
@@ -15,6 +16,7 @@ export type ReelOptions = {
   ratio?: VideoRatio;
   motion?: boolean;
   effect?: Effect;
+  intensity?: Intensity;
   useSample?: boolean;
   seconds: number;
   audio: boolean;
@@ -22,7 +24,7 @@ export type ReelOptions = {
   volume?: number;
   duck?: boolean;
   preview?: (blob: Blob) => void;
-  transition: "slide" | "fade";
+  transition: Transition;
   link: string;
   subs: string[];
 };
@@ -201,10 +203,6 @@ export async function living(
       };
     });
     const duration = total + (qr ? 3 : 0);
-    const music =
-      ac && dest && opts.mood
-        ? score(ac, dest, opts.mood, opts.volume ?? 0.32)
-        : undefined;
     const cap = (v: number) => Math.max(0, Math.min(1, v));
     const words = frames.map((f) =>
       wrap(f.words.replace(/\s+/g, " "), subW, subFont, "sans-serif", true),
@@ -241,7 +239,7 @@ export async function living(
         g.save();
         g.translate(x, y);
         g.scale(width / 420, height / 594);
-        sceneEffect(g, opts.effect, t);
+        sceneEffect(g, opts.effect, t, opts.intensity);
         g.restore();
       }
     }
@@ -281,13 +279,27 @@ export async function living(
       }
       const f = frames[i],
         u = cap((t - f.start) / (f.end - f.start)),
-        ease = cap((t - f.start) / 0.32);
-      if (i && ease < 1) drawPage(i - 1, 1);
-      g.save();
-      if (opts.transition === "slide") g.translate((1 - ease) * W, 0);
-      else g.globalAlpha = ease;
-      drawPage(i, u);
-      g.restore();
+        phase = cap((t - f.start) / Math.min(0.64, (f.end - f.start) * 0.55));
+      if (!i || phase >= 1) drawPage(i, u);
+      else {
+        const h = (maxPageW * 594) / 420;
+        g.save();
+        g.beginPath();
+        g.rect(0, headerH, W, availH + 20);
+        g.clip();
+        transition(
+          g,
+          opts.transition,
+          phase,
+          (W - maxPageW) / 2,
+          headerH + (availH - h) / 2,
+          maxPageW,
+          h,
+          () => drawPage(i - 1, 1),
+          () => drawPage(i, u),
+        );
+        g.restore();
+      }
       const subTop = H - subH;
       g.fillStyle = "#132f32";
       g.fillRect(0, subTop, W, subH);
@@ -335,6 +347,10 @@ export async function living(
         return track;
       }
     }
+    const music =
+      ac && dest && opts.mood
+        ? score(ac, dest, opts.mood, opts.volume ?? 0.32)
+        : undefined;
     const stop = () => {
       if (rec.state === "recording") rec.stop();
     };

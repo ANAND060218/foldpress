@@ -63,6 +63,8 @@ import { Art, Dialog, PrintDialog, err } from "./ui";
 import { templates, design, applyTemplate } from "@/lib/templates";
 import { finishes, styleDataUrl } from "@/lib/photoComic";
 import { LiveSurface, type LiveRoom } from "./liveSketch";
+import { CastSave } from "./cast";
+import { isActor } from "@/lib/studio";
 import { Library, Look } from "./studio";
 import "./studio.css";
 import { LayerControls } from "./layerControls";
@@ -1080,7 +1082,7 @@ export function Editor({
           )}
           {panel === "Shapes" && (
             <div className="row">
-              <Library add={add} notify={notify} />
+              <Library remote={!!remote} add={add} notify={notify} />
               <strong style={{ width: "100%" }}>Shapes</strong>
               {(["rect", "oval", "arrow", "star"] as const).map((k) => (
                 <button
@@ -1194,6 +1196,7 @@ export function Editor({
               </label>
               {s && s.kind === "photo" && s.src && (
                 <>
+                  <CastSave key={s.id} l={s} notify={notify} />
                   <button disabled={s.locked} onClick={() => pop("cutout")}>
                     Remove background
                   </button>
@@ -1312,6 +1315,11 @@ export function Editor({
                           Remove background
                         </button>
                       )}
+                      {!isActor(s.asset || "") &&
+                        !["text", "bubble"].includes(s.kind) &&
+                        (s.kind !== "photo" || s.src) && (
+                          <CastSave l={s} key={"preset-" + s.id} notify={notify} />
+                        )}
                       {s.asset && <Look l={s} edit={edit} notify={notify} />}
                       <LayerControls
                         key={s.id}

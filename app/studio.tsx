@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { type Layer, layer, nodeSchema } from "@/lib/book";
+import { type Layer, layer } from "@/lib/book";
 import {
   costume,
   packs,
@@ -11,18 +11,7 @@ import {
   assetArt,
   hex,
 } from "@/lib/studio";
-const storage = "foldpress:cast:1";
-export function cast() {
-  try {
-    return nodeSchema
-      .array()
-      .max(48)
-      .parse(JSON.parse(localStorage.getItem(storage) || "[]"))
-      .filter((p) => p.asset && p.kind === "star");
-  } catch {
-    return [];
-  }
-}
+import { MyCast, useCast, saveCharacter } from "./cast";
 const name = (s: string) => s.replaceAll("-", " ");
 function thumbnail(v: Layer) {
   return (
@@ -45,13 +34,15 @@ function sticker(k: string) {
 }
 export function Library({
   add,
+  remote,
   notify,
 }: {
   add: (l: Layer) => void;
+  remote: boolean;
   notify: (s: string) => void;
 }) {
-  const [saved, refresh] = useState(cast),
-    [pack, choose] = useState("Characters"),
+  const { saved, refresh, failure } = useCast();
+  const [pack, choose] = useState("Characters"),
     [search, query] = useState("");
   const q = search.toLowerCase().trim(),
     matches = library.filter((k) =>
@@ -123,42 +114,32 @@ export function Library({
       </div>
       {mine && !saved.length ? (
         <p>
-          Choose a character, edit its look in Layers and save it here to reuse
-          on any page.
+          Select a photo, cutout or illustration, then choose Save to cast in
+          Layers.
         </p>
       ) : null}
       {!mine && !matches.length && <p>No matches. Try a category.</p>}
-      <div className="stickerGrid">
-        {(mine ? saved : matches.map(sticker)).map((v) => (
-          <div key={v.role || v.asset}>
-            <button
-              title={"Add " + (v.role || name(v.asset!))}
-              onClick={() =>
-                add(layer("star", { ...v, id: crypto.randomUUID() }))
-              }
-            >
-              {thumbnail(v)}
-              <span>{v.role || name(v.asset!)}</span>
-            </button>
-            {mine && (
-              <button
-                className="bare"
-                onClick={() => {
-                  try {
-                    const next = saved.filter((x) => x.role !== v.role);
-                    localStorage.setItem(storage, JSON.stringify(next));
-                    refresh(next);
-                  } catch {
-                    notify("Browser storage unavailable");
-                  }
-                }}
-              >
-                Remove
+      {failure && <p role="alert">{failure}</p>}
+      {mine ? (
+        <MyCast
+          saved={saved}
+          refresh={refresh}
+          add={add}
+          notify={notify}
+          remote={remote}
+        />
+      ) : (
+        <div className="stickerGrid">
+          {matches.map(sticker).map((v) => (
+            <div key={v.asset}>
+              <button title={"Add " + name(v.asset!)} onClick={() => add(v)}>
+                {thumbnail(v)}
+                <span>{name(v.asset!)}</span>
               </button>
-            )}
-          </div>
-        ))}
-      </div>
+            </div>
+          ))}
+        </div>
+      )}
       <small>
         Choose an illustration to recolor and shade it in Layers.{" "}
         <a href="/credits/art.txt" target="_blank" rel="noreferrer">
@@ -266,34 +247,15 @@ export function Look({
         {actor && (
           <button
             className="primary"
-            onClick={() => {
-              const role = l.role?.trim() || key,
-                others = cast().filter((v) => v.role !== role);
-              if (others.length >= 48)
-                return notify("Remove a preset first. My cast holds 48.");
-              const { color, skin, hair, accent, pose, face, shade } = l;
+            onClick={async () => {
               try {
-                localStorage.setItem(
-                  storage,
-                  JSON.stringify([
-                    {
-                      ...sticker(key),
-                      role,
-                      color,
-                      skin,
-                      hair,
-                      accent,
-                      pose,
-                      face,
-                      shade,
-                    },
-                    ...others,
-                  ]),
-                );
+                const role = await saveCharacter(l);
                 edit({ role });
                 notify("Saved in Shapes → My cast on this device.");
-              } catch {
-                notify("Cannot save on this device.");
+              } catch (e) {
+                notify(
+                  e instanceof Error ? e.message : "Could not save preset.",
+                );
               }
             }}
           >

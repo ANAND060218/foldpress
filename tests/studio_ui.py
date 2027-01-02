@@ -42,7 +42,7 @@ with sync_playwright() as w:
   p.locator('.living summary').first.click()
   p.get_by_label('Video ratio').select_option('1:1')
   p.get_by_label('Seconds per page').select_option('1')
-  p.get_by_label('Scene effect').select_option('Stars')
+  p.get_by_label('Scene effect').select_option('Twinkling Stars')
   with p.expect_download(timeout=100000) as movie:click('Export video')
   import av
   with av.open(str(movie.value.path())) as v:

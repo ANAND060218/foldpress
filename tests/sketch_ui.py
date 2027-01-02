@@ -32,6 +32,8 @@ async def main():
    await expect(a.locator('.liveInk text')).to_have_count(1,timeout=20000)
    await expect(b.locator('.liveInk text')).to_have_count(1,timeout=20000)
    await button(a,'Keep 2 strokes').wait_for()
+   if await button(b,'Keep 2 strokes').count():
+    await expect(button(b,'Keep 2 strokes')).to_be_disabled()
    await a.screenshot(path="tmp/live-drawing.png")
    await click(a,'Keep 2 strokes')
    await a.get_by_text("Sketch saved as editable layers.",exact=True).wait_for()
