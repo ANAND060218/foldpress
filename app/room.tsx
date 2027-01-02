@@ -620,7 +620,13 @@ export function RoomView({
                   )}
                 </div>
               )}
-              {host && <PublishOptions value={opts} set={options} />}
+              {host && (
+                <PublishOptions
+                  value={opts}
+                  set={options}
+                  videoReady={pages.some((x) => !!x.content.voice)}
+                />
+              )}
               {host && (
                 <>
                   <label className="tick">
@@ -661,7 +667,12 @@ export function RoomView({
                               }
                             }
                           }
-                          const edId = await api.release(id, opts);
+                          const safeOpts =
+                            opts.share_mode === "book_video" &&
+                            !pages.some((x) => !!x.content.voice)
+                              ? { ...opts, share_mode: "book" as const }
+                              : opts;
+                          const edId = await api.release(id, safeOpts);
                           setVerified(false);
                           share("edition/" + edId);
                         })

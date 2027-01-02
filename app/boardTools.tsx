@@ -83,9 +83,11 @@ export function BoardSettings({
 export function PublishOptions({
   value,
   set,
+  videoReady = false,
 }: {
   value: Publish;
   set: (p: Publish) => void;
+  videoReady?: boolean;
 }) {
   return (
     <div className="releaseOpts">
@@ -109,7 +111,11 @@ export function PublishOptions({
         Share format
         <select
           aria-label="Share format"
-          value={value.share_mode}
+          value={
+            value.share_mode === "book_video" && !videoReady
+              ? "book"
+              : value.share_mode
+          }
           onChange={(e) =>
             set({
               ...value,
@@ -118,12 +124,24 @@ export function PublishOptions({
           }
         >
           {Object.entries(modes).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
+            <option
+              key={k}
+              value={k}
+              disabled={k === "book_video" && !videoReady}
+            >
+              {k === "book_video" && !videoReady
+                ? v + " (add voice first)"
+                : v}
             </option>
           ))}
         </select>
       </label>
+      {!videoReady && (
+        <p className="muted">
+          To enable <strong>Book + Video</strong>, record narration on at least
+          one page in <strong>Edit page → Voice</strong> first.
+        </p>
+      )}
       <label>
         Theme
         <select

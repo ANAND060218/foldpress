@@ -41,9 +41,22 @@ export function Movie({ book, close }: { book: Book; close: () => void }) {
       book,
       {
         audio: true,
+        mood: "Warm Piano",
+        volume: 0.25,
+        duck: true,
         seconds: 2.5,
         transition: "fade",
-        subs: book.pages.map((p) => p.voiceover || p.text),
+        subs: book.pages.map(
+          (p) =>
+            p.voiceover ||
+            p.text ||
+            p.layers
+              .filter(
+                (l) => !l.hidden && (l.kind === "bubble" || l.kind === "text"),
+              )
+              .map((l) => l.text)
+              .join(" "),
+        ),
         link: location.origin + "/#edition/" + book.id,
         preview: (blob) => {
           if (!c.signal.aborted) {
