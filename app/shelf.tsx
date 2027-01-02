@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import * as api from "@/lib/cloud";
 import { type Book, cloneBook } from "@/lib/book";
+import { langs, type Lang } from "@/lib/director";
 import {
   orderBy,
   tags,
@@ -21,6 +22,19 @@ import {
 import { Art, err } from "./ui";
 import { go } from "@/lib/storage";
 
+function storyLangs(cover: Book): Set<Lang> {
+  const out = new Set<Lang>();
+  for (const k of Object.keys(cover.pages[0]?.tracks || {}) as Lang[])
+    out.add(k);
+  const sample = (cover.title + " " + (cover.pages[0]?.text || "")).trim();
+  if (/[\u0C00-\u0C7F]/.test(sample)) out.add("te");
+  else if (/[\u0B80-\u0BFF]/.test(sample)) out.add("ta");
+  else if (/[\u0900-\u097F]/.test(sample)) out.add("hi");
+  else if (/[\u3040-\u30FF\u4E00-\u9FFF]/.test(sample)) out.add("ja");
+  else if (/[\uAC00-\uD7AF]/.test(sample)) out.add("ko");
+  else out.add("en");
+  return out;
+}
 type Pick = { title: string; id: string; n: number };
 export function Shelf({
   create,
@@ -38,6 +52,9 @@ export function Shelf({
   const [order, sort] = useState<keyof typeof orderBy>("Newest"),
     [theme, tag] = useState(""),
     [mode, filter] = useState(""),
+    [langFilter, setLangFilter] = useState<Lang | "">(""),
+    [boardOrder, setBoardOrder] = useState<"Newest" | "Most open" | "Almost full">("Newest"),
+    [boardKind, setBoardKind] = useState<"" | "open" | "blind">(""),
     [offset, page] = useState(0);
   const [open, boards] = useState(false),
     [items, set] = useState<api.Entry[]>([]),
@@ -87,7 +104,26 @@ export function Shelf({
     }
   }
   const fresh = rooms.find((r) => r.slots.length);
-  const filtered = !!theme || !!mode;
+  const visibleItems = langFilter
+    ? items.filter((v) => storyLangs(v.cover).has(langFilter))
+    : items;
+  const visibleRooms = rooms
+    .filter((r) =>
+      boardKind === "blind"
+        ? r.blind
+        : boardKind === "open"
+          ? !r.blind
+          : true,
+    )
+    .slice()
+    .sort((a, b) =>
+      boardOrder === "Most open"
+        ? b.slots.length - a.slots.length
+        : boardOrder === "Almost full"
+          ? a.slots.length - b.slots.length
+          : 0,
+    );
+  const filtered = !!theme || !!mode || !!langFilter;
   const hasHighlights = featured.top || featured.remix || fresh;
   return (
     <main className="shell community">
@@ -142,8 +178,31 @@ export function Shelf({
             Open Boards
           </button>
         </div>
-        {!open && (items.length > 0 || filtered || offset > 0) && (
-          <div className="row">
+        {open ? (
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <select
+              aria-label="Sort open boards"
+              value={boardOrder}
+              onChange={(e) =>
+                setBoardOrder(e.target.value as typeof boardOrder)
+              }
+            >
+              <option value="Newest">Newest</option>
+              <option value="Most open">Most open slots</option>
+              <option value="Almost full">Almost full</option>
+            </select>
+            <select
+              aria-label="Filter board type"
+              value={boardKind}
+              onChange={(e) => setBoardKind(e.target.value as typeof boardKind)}
+            >
+              <option value="">All boards</option>
+              <option value="open">Community board</option>
+              <option value="blind">Blind relay</option>
+            </select>
+          </div>
+        ) : (items.length > 0 || filtered || offset > 0) ? (
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
             <select
               aria-label="Sort stories"
               value={order}
@@ -154,6 +213,21 @@ export function Shelf({
             >
               {Object.keys(orderBy).map((x) => (
                 <option key={x}>{x}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Shelf language"
+              value={langFilter}
+              onChange={(e) => {
+                setLangFilter(e.target.value as Lang | "");
+                page(0);
+              }}
+            >
+              <option value="">All languages</option>
+              {(Object.keys(langs) as Lang[]).map((k) => (
+                <option key={k} value={k}>
+                  {langs[k]}
+                </option>
               ))}
             </select>
             <select
@@ -185,7 +259,7 @@ export function Shelf({
               ))}
             </select>
           </div>
-        )}
+        ) : null}
       </div>
       {loading ? (
         <p role="status">Loading the community…</p>
@@ -203,13 +277,13 @@ export function Shelf({
             Artists approve their work, then the host reviews all eight pages.
           </p>
           <div className="stories">
-            {!rooms.length && (
+            {!visibleRooms.length && (
               <p>
-                No open boards. Start a room from the editor and open Board
-                settings.
+                No matching open boards. Start a room from the editor and open
+                Board settings.
               </p>
             )}
-            {rooms.map((r) => (
+            {visibleRooms.map((r) => (
               <article key={r.id}>
                 <span className="eyebrow">
                   {r.blind ? "Blind relay" : "Community board"}
@@ -305,7 +379,10 @@ export function Shelf({
       ) : (
         <>
           <div className="stories">
-            {items.map((v) => (
+            {!visibleItems.length && (
+              <p>No stories match this filter. Try All languages or another theme.</p>
+            )}
+            {visibleItems.map((v) => (
               <article key={v.id}>
                 <a href={"#edition/" + v.id}>
                   <Art book={v.cover} i={0} />
