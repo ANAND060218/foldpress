@@ -135,9 +135,9 @@ export function RoomView({
     let live = true;
     const poll = async () => {
       if (!document.hidden) await refresh();
-      if (live) t = setTimeout(poll, fast.current ? 1200 : 6500);
+      if (live) t = setTimeout(poll, fast.current ? 1000 : 2000);
     };
-    let t = setTimeout(poll, 4000);
+    let t = setTimeout(poll, 1800);
     const wake = () => {
       if (!document.hidden) void refresh();
     };
