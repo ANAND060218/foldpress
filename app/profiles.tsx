@@ -94,6 +94,15 @@ export function StudioStorage({ books }: { books: Book[] }) {
     </details>
   );
 }
+function slugHandle(name: string, fallback = "creator") {
+  const cleaned = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24);
+  const base = /^[a-z]/.test(cleaned) ? cleaned : "u-" + cleaned;
+  return (base.length >= 3 ? base : fallback).slice(0, 30);
+}
 export function Personal({
   user,
   report,
@@ -120,13 +129,21 @@ export function Personal({
     )
       ? user.image
       : null;
+  const accountName =
+    user.name && !user.name.includes("@") ? user.name.trim() : "";
   function refresh() {
     return Promise.all([
       api.mySettings(),
       api.myPublications(),
       api.requests(),
     ]).then(([s, p, r]) => {
-      set(s);
+      const display_name =
+        s.display_name && s.display_name !== "Member"
+          ? s.display_name
+          : accountName || s.display_name;
+      const handle =
+        s.handle || slugHandle(display_name || accountName || user.id.slice(0, 6));
+      set({ ...s, display_name, handle });
       show(p);
       requests(r);
       load(true);
@@ -146,9 +163,11 @@ export function Personal({
     say("");
     try {
       await job();
-    } catch {
+    } catch (e) {
       say(
-        "Could not save. Check the connection and choose a unique handle without an email address.",
+        e instanceof Error && e.message
+          ? "Could not save: " + e.message
+          : "Could not save. Choose a unique handle (3–30 lowercase letters, numbers, or hyphens).",
       );
     } finally {
       wait(false);
@@ -183,28 +202,46 @@ export function Personal({
               Display name
               <input
                 required
+                placeholder="e.g. Anand"
                 value={profile.display_name}
                 maxLength={40}
                 pattern="[^@]+"
-                onChange={(e) =>
-                  set({ ...profile, display_name: e.target.value })
-                }
+                onChange={(e) => {
+                  const display_name = e.target.value;
+                  set((prev) => ({
+                    ...prev,
+                    display_name,
+                    handle:
+                      prev.handle && prev.handle !== slugHandle(prev.display_name)
+                        ? prev.handle
+                        : slugHandle(display_name, prev.handle),
+                  }));
+                }}
               />
             </label>
             <label>
-              Handle
+              Handle (public URL name)
               <input
                 required
                 value={profile.handle}
-                placeholder="lowercase letters, numbers or hyphens"
+                placeholder="auto-filled from display name"
                 maxLength={30}
                 pattern={"[a-z][a-z0-9\\-]{2,29}"}
                 onChange={(e) =>
-                  set({ ...profile, handle: e.target.value.toLowerCase() })
+                  set({
+                    ...profile,
+                    handle: e.target.value
+                      .toLowerCase()
+                      .replace(/[^a-z0-9-]+/g, "-")
+                      .replace(/^-+/, ""),
+                  })
                 }
               />
             </label>
-            <small>3–30 characters. Start with a letter.</small>
+            <small>
+              Used for your public link <code>#profile/{profile.handle || "your-name"}</code>{" "}
+              (3–30 lowercase letters, numbers, or hyphens — auto-filled from your display name).
+            </small>
             <label>
               Short bio · {profile.short_bio.length}/160
               <textarea
