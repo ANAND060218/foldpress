@@ -855,3 +855,31 @@ a.btn.danger:hover {
 .callDot.wait {
   background: #d97706;
 }
+
+.issueTiles button.claimed {
+  border-width: 2px;
+}
+.ownerBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: #fff;
+}
+.reqList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.reqRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}

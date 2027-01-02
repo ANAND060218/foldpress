@@ -64,7 +64,17 @@ export type Room = {
   prompt: string;
   is_open: boolean;
   one_slot: boolean;
+  max_per_member?: number;
   review_required: boolean;
+};
+export type BoardRequest = {
+  id: string;
+  room: string;
+  pos: number;
+  requester: string;
+  byline: string;
+  status: "pending" | "approved" | "declined";
+  created: string;
 };
 export type Leaf = {
   artist: string | null;
@@ -332,16 +342,38 @@ export const settings = (
   id: string,
   prompt: string,
   is_open: boolean,
-  one_slot: boolean,
+  max_per_member: number,
 ) =>
   checked(
     client()
       .from("rooms")
-      .update({ prompt, is_open, one_slot })
+      .update({
+        prompt,
+        is_open,
+        one_slot: max_per_member === 1,
+        max_per_member,
+      })
       .eq("id", id)
       .select("id")
       .single(),
   );
+export const boardRequests = async (room: string) =>
+  (await checked(
+    client()
+      .from("board_requests")
+      .select("*")
+      .eq("room", room)
+      .eq("status", "pending")
+      .order("created", { ascending: true }),
+  )) as BoardRequest[];
+export const requestBoardSlot = (
+  issue: string,
+  slot: number,
+  display_name: string,
+) =>
+  checked(client().rpc("request_board_slot", { issue, slot, display_name }));
+export const reviewBoardRequest = (req_id: string, accept: boolean) =>
+  checked(client().rpc("review_board_request", { req_id, accept }));
 export const moderate = (issue: string, row: Leaf, archive: boolean) =>
   checked(
     client().rpc("review_page", {

@@ -13,7 +13,9 @@ export function BoardSettings({
 }) {
   const [prompt, set] = useState(room.prompt),
     [open, toggle] = useState(room.is_open),
-    [one, limit] = useState(room.one_slot);
+    [limitN, setLimitN] = useState(
+      room.max_per_member ?? (room.one_slot ? 1 : 8),
+    );
   return (
     <details className="sizeCard">
       <summary>
@@ -42,18 +44,24 @@ export function BoardSettings({
           />
         </label>
       )}
-      <label className="tick">
-        <input
-          type="checkbox"
-          checked={one}
-          onChange={(e) => limit(e.target.checked)}
-        />
-        One page per person
+      <label>
+        Max pages per member
+        <select
+          aria-label="Max pages per member"
+          value={limitN}
+          onChange={(e) => setLimitN(Number(e.target.value))}
+        >
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+            <option key={n} value={n}>
+              {n === 1 ? "1 page per member" : n + " pages per member"}
+            </option>
+          ))}
+        </select>
       </label>
       <p>
-        Opening allows anyone signed in to claim a free slot and join the room,
-        including existing chat and shared artwork. Host review stays required.
-        Closing resets all invite links and guest access.
+        Opening lets signed-in creators send a join request for an open page.
+        You approve each request before they enter the room or edit. Closing
+        resets all invite links and guest access.
       </p>
       <button
         disabled={open && (!prompt.trim() || prompt.includes("@"))}
@@ -72,7 +80,7 @@ export function BoardSettings({
             )
           )
             return;
-          run(() => api.settings(room.id, prompt.trim(), open, one));
+          run(() => api.settings(room.id, prompt.trim(), open, limitN));
         }}
       >
         Save board settings

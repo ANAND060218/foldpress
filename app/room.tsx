@@ -48,18 +48,21 @@ export function RoomView({
     }, 100);
     return () => clearInterval(handle);
   }, [clock]);
+  const fallbackName =
+    user.name && !user.name.includes("@") ? user.name : "Artist";
   const [opts, options] = useState(defaultRelease),
     [history, view] = useState<api.Leaf>(),
-    [pen, alias] = useState("Member");
+    [pen, alias] = useState(fallbackName),
+    [requests, setRequests] = useState<api.BoardRequest[]>([]);
   useEffect(() => {
     api
       .mySettings()
       .then((s) => {
-        alias(s.display_name || "Member");
+        alias(s.display_name || fallbackName);
         options((o) => ({ ...o, allow_remixes: s.allow_remixes_default }));
       })
       .catch(() => {});
-  }, []);
+  }, [fallbackName]);
   const [sketch, joinSketch] = useState(false);
   const [verified, setVerified] = useState(false);
   const [voice, clip] = useState("");
@@ -112,6 +115,12 @@ export function RoomView({
       setup(r);
       releases(ed);
       chat(ns);
+      if (r.owner_id === user.id) {
+        api
+          .boardRequests(id)
+          .then((reqs) => n === seq.current && setRequests(reqs))
+          .catch(() => {});
+      }
       fail("");
     } catch (e) {
       if (n === seq.current)
@@ -292,6 +301,33 @@ export function RoomView({
       </form>
     </div>
   );
+  const maxPerMember = room.max_per_member ?? (room.one_slot ? 1 : 8);
+  const ownerPalette = [
+    "#1e6f5c",
+    "#c2410c",
+    "#1d4ed8",
+    "#7c3aed",
+    "#be185d",
+    "#0f766e",
+    "#b45309",
+    "#374151",
+  ];
+  const ownerColor = (uid: string) => {
+    let h = 0;
+    for (let k = 0; k < uid.length; k++) h = (h * 31 + uid.charCodeAt(k)) >>> 0;
+    return ownerPalette[h % ownerPalette.length];
+  };
+  const ownerName = (leaf: api.Leaf) => {
+    if (!leaf.artist) return "";
+    if (leaf.artist === user.id) return pen + " (you)";
+    const fromContent = leaf.content.by?.trim();
+    if (fromContent && !/^member$/i.test(fromContent)) return fromContent;
+    const fromNote = notes.find(
+      (n) => n.member === leaf.artist && n.byline && !/^member$/i.test(n.byline),
+    )?.byline;
+    if (fromNote) return fromNote;
+    return "Artist " + leaf.artist.slice(-4).toUpperCase();
+  };
   return (
     <>
       <Call room={id} name={pen} notify={notify} />
@@ -391,10 +427,55 @@ export function RoomView({
               </span>
               {host && (
                 <BoardSettings
-                  key={room.id + room.is_open + room.prompt + room.one_slot}
+                  key={room.id + room.is_open + room.prompt + maxPerMember}
                   room={room}
                   run={run}
                 />
+              )}
+              {host && requests.length > 0 && (
+                <div className="sizeCard">
+                  <strong>Join requests ({requests.length})</strong>
+                  <div className="reqList">
+                    {requests.map((req) => (
+                      <div className="reqRow" key={req.id}>
+                        <span>
+                          <strong>{req.byline}</strong> wants Page{" "}
+                          {req.pos + 1}
+                        </span>
+                        <div className="row">
+                          <button
+                            className="primary"
+                            disabled={busy}
+                            onClick={() =>
+                              run(async () => {
+                                await api.reviewBoardRequest(req.id, true);
+                                notify(
+                                  req.byline +
+                                    " approved for Page " +
+                                    (req.pos + 1) +
+                                    ".",
+                                );
+                              })
+                            }
+                          >
+                            Approve
+                          </button>
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              run(async () => {
+                                await api.reviewBoardRequest(req.id, false);
+                                notify("Declined " + req.byline + ".");
+                              })
+                            }
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
               {room.prompt && <p>{room.prompt}</p>}
               <h1>{blind ? "Blind Relay" : "Issue board"}</h1>
@@ -414,30 +495,44 @@ export function RoomView({
               <div
                 className={"issueTiles" + (blind && !veiled ? " unveil" : "")}
               >
-                {pages.map((v, i) => (
-                  <button
-                    aria-pressed={pos === i}
-                    key={i}
-                    onClick={() => focus(i)}
-                  >
-                    {veiled && v.artist !== user.id ? (
-                      <HiddenPage i={i} />
-                    ) : (
-                      <Art book={b} i={i} />
-                    )}
-                    <span>
-                      {i + 1} ·{" "}
-                      {v.approved
-                        ? "Ready"
-                        : v.artist === user.id
-                          ? "Yours"
+                {pages.map((v, i) => {
+                  const tint = v.artist ? ownerColor(v.artist) : undefined;
+                  const label = v.artist ? ownerName(v) : "";
+                  return (
+                    <button
+                      aria-pressed={pos === i}
+                      className={v.artist ? "claimed" : undefined}
+                      style={tint ? { borderColor: tint } : undefined}
+                      key={i}
+                      onClick={() => focus(i)}
+                    >
+                      {veiled && v.artist !== user.id ? (
+                        <HiddenPage i={i} />
+                      ) : (
+                        <Art book={b} i={i} />
+                      )}
+                      <span>
+                        {i + 1} ·{" "}
+                        {v.approved
+                          ? "Ready · " + label
                           : v.artist
-                            ? "Taken"
+                            ? label
                             : "Open"}
-                    </span>
-                  </button>
-                ))}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
+              {row.artist && (
+                <p>
+                  <span
+                    className="ownerBadge"
+                    style={{ color: ownerColor(row.artist) }}
+                  >
+                    ● Claimed by {ownerName(row)}
+                  </span>
+                </p>
+              )}
               <div className="row">
                 <strong>Page {pos + 1}</strong>
                 {!blind && row.artist && (
@@ -475,7 +570,17 @@ export function RoomView({
                     className="primary"
                     disabled={busy}
                     onClick={() =>
-                      run(() => api.changePage(id, row, { artist: user.id }))
+                      run(async () => {
+                        await api.changePage(id, row, { artist: user.id });
+                        if (!row.content.by?.trim()) {
+                          const fresh = (await api.pagesFor(id))[row.pos];
+                          if (fresh && fresh.artist === user.id) {
+                            await api.changePage(id, fresh, {
+                              content: { ...fresh.content, by: pen },
+                            });
+                          }
+                        }
+                      })
                     }
                   >
                     Claim page

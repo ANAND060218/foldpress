@@ -303,17 +303,27 @@ export function Shelf({
                           ? login()
                           : perform(async () => {
                               try {
-                                await api.claimBoard(r.id, slot);
-                                go("room/" + r.id);
-                              } catch {
+                                const name =
+                                  user.name && !user.name.includes("@")
+                                    ? user.name
+                                    : "Artist";
+                                await api.requestBoardSlot(r.id, slot, name);
+                                notify(
+                                  "Request sent for page " +
+                                    (slot + 1) +
+                                    ". Waiting for host approval.",
+                                );
+                              } catch (e) {
                                 throw Error(
-                                  "Slot unavailable or you already have a page. Check My studio.",
+                                  e instanceof Error
+                                    ? e.message
+                                    : "Could not request this page.",
                                 );
                               }
                             })
                       }
                     >
-                      Claim {slot + 1}
+                      Request {slot + 1}
                     </button>
                   ))}
                 </div>
