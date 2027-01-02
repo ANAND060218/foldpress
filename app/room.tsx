@@ -61,6 +61,7 @@ export function RoomView({
       .catch(() => {});
   }, []);
   const [sketch, joinSketch] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [voice, clip] = useState("");
   const [proposal, review] = useState<{
     pos: number;
@@ -516,6 +517,62 @@ export function RoomView({
                   <span>Assigned to another artist</span>
                 )}
               </div>
+              {!room.one_slot &&
+                pages.some((x) => !x.artist) && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        for (const p of pages) {
+                          if (!p.artist)
+                            await api.changePage(id, p, { artist: user.id });
+                        }
+                        notify("Claimed all open pages.");
+                      })
+                    }
+                  >
+                    Claim all open ({pages.filter((x) => !x.artist).length})
+                  </button>
+                )}
+              {pages.some((x) => x.artist === user.id && !x.approved) && (
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      for (const p of pages) {
+                        if (p.artist === user.id && !p.approved)
+                          await api.changePage(id, p, { approved: true });
+                      }
+                      notify("Approved all of your pages.");
+                    })
+                  }
+                >
+                  Approve all my pages (
+                  {pages.filter((x) => x.artist === user.id && !x.approved).length}
+                  )
+                </button>
+              )}
+              {host &&
+                room.review_required &&
+                !veiled &&
+                pages.some((x) => x.approved && !x.host_ok) && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        for (const p of pages) {
+                          if (p.approved && !p.host_ok)
+                            await api.moderate(id, p, false);
+                        }
+                        notify("Reviewed all approved pages.");
+                      })
+                    }
+                  >
+                    Approve pending reviews (
+                    {pages.filter((x) => x.approved && !x.host_ok).length})
+                  </button>
+                )}
               {mine && <button onClick={() => view(row)}>Page history</button>}
               {history && (
                 <History
@@ -565,44 +622,67 @@ export function RoomView({
               )}
               {host && <PublishOptions value={opts} set={options} />}
               {host && (
-                <div className="row host">
-                  <button
-                    disabled={
-                      veiled ||
-                      count !== 8 ||
-                      busy ||
-                      (room.review_required && pages.some((x) => !x.host_ok))
-                    }
-                    className="primary"
-                    onClick={() => {
-                      if (
-                        confirm(
-                          (opts.visibility === "public"
-                            ? "Publish on the public shelf? "
-                            : "Create an unlisted link? ") +
-                            "Anyone with access can read the pages, credits and narration.",
+                <>
+                  <label className="tick">
+                    <input
+                      type="checkbox"
+                      checked={verified}
+                      onChange={(e) => setVerified(e.target.checked)}
+                    />
+                    I verified all 8 pages, credits, and sharing settings
+                  </label>
+                  <div className="row host">
+                    <button
+                      disabled={
+                        busy ||
+                        !verified ||
+                        (!pages.every(
+                          (x) => x.artist === user.id || x.approved,
+                        ) &&
+                          count !== 8) ||
+                        (room.review_required &&
+                          pages.some(
+                            (x) => !x.host_ok && x.artist !== user.id,
+                          ))
+                      }
+                      className="primary"
+                      onClick={() =>
+                        run(async () => {
+                          for (const p of pages) {
+                            if (p.artist === user.id && !p.approved) {
+                              await api.changePage(id, p, { approved: true });
+                            }
+                          }
+                          if (room.review_required) {
+                            const latest = await api.pagesFor(id);
+                            for (const p of latest) {
+                              if (p.approved && !p.host_ok) {
+                                await api.moderate(id, p, false);
+                              }
+                            }
+                          }
+                          const edId = await api.release(id, opts);
+                          setVerified(false);
+                          share("edition/" + edId);
+                        })
+                      }
+                    >
+                      Publish edition
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Revoke the current link and remove guest access? Reinvite existing artists to resume.",
+                          )
                         )
-                      )
-                        run(async () =>
-                          share("edition/" + (await api.release(id, opts))),
-                        );
-                    }}
-                  >
-                    Publish edition
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (
-                        confirm(
-                          "Revoke the current link and remove guest access? Reinvite existing artists to resume.",
-                        )
-                      )
-                        run(() => api.rotate(id));
-                    }}
-                  >
-                    Reset invite
-                  </button>
-                </div>
+                          run(() => api.rotate(id));
+                      }}
+                    >
+                      Reset invite
+                    </button>
+                  </div>
+                </>
               )}
               {editions.map((v) => (
                 <div className="row" key={v.id}>
