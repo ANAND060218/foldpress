@@ -1,6 +1,13 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Heart, BookOpen, ArrowRight, RefreshCw, Users } from "lucide-react";
+import {
+  Heart,
+  BookOpen,
+  ArrowRight,
+  RefreshCw,
+  Users,
+  PenLine,
+} from "lucide-react";
 import * as api from "@/lib/cloud";
 import { type Book, cloneBook } from "@/lib/book";
 import {
@@ -16,11 +23,13 @@ import { go } from "@/lib/storage";
 
 type Pick = { title: string; id: string; n: number };
 export function Shelf({
+  create,
   user,
   login,
   start,
   notify,
 }: {
+  create: () => void;
   user: api.User | null;
   login: () => void;
   start: (b: Book) => Promise<void>;
@@ -78,54 +87,50 @@ export function Shelf({
     }
   }
   const fresh = rooms.find((r) => r.slots.length);
+  const filtered = !!theme || !!mode;
+  const hasHighlights = featured.top || featured.remix || fresh;
   return (
     <main className="shell community">
-      <div className="row spread">
+      <div className="row spread shelfTitle">
         <div>
-          <span className="eyebrow">Community highlights</span>
-          <h1>On the shelf</h1>
+          <h1>Community shelf</h1>
+          <p>Read public zines or join an open board to make one together.</p>
         </div>
         <button onClick={() => reload((t) => t + 1)} aria-label="Refresh shelf">
           <RefreshCw />
         </button>
       </div>
-      <div className="picks">
-        {(["top", "remix"] as const).map((key) => (
-          <a
-            key={key}
-            href={featured[key] ? "#edition/" + featured[key]!.id : "#shelf"}
-          >
-            <small>
-              {key === "top" ? "♥  Top liked this week" : "✦  Most remixed"}
-            </small>
-            <h3>
-              {featured[key]?.title ||
-                (loading
-                  ? "…"
-                  : key === "top"
-                    ? "No likes yet this week"
-                    : "Awaiting the first remix")}
-            </h3>
-            {featured[key] && (
-              <span>
-                {featured[key]!.n}{" "}
-                {key === "top"
-                  ? "♥ · Community Pick"
-                  : featured[key]?.n === 1
-                    ? "remix"
-                    : "remixes"}
-              </span>
-            )}
-          </a>
-        ))}
-        <button onClick={() => boards(true)}>
-          <small>Fresh open board</small>
-          <strong>
-            {fresh?.prompt || (loading ? "…" : "No vacant boards yet")}
-          </strong>
-          {fresh && <span>{fresh.slots.length} / 8 slots open</span>}
-        </button>
-      </div>
+      {hasHighlights && !error && (
+        <section aria-label="Community highlights" className="picks">
+          {(["top", "remix"] as const).map((key) => {
+            const story = featured[key];
+            if (!story) return null;
+            return (
+              <a key={key} href={"#edition/" + story.id}>
+                <small>
+                  {key === "top" ? "♥  Top liked this week" : "✦  Most remixed"}
+                </small>
+                <h3>{story.title}</h3>
+                <span>
+                  {story.n}{" "}
+                  {key === "top"
+                    ? "♥ · Community Pick"
+                    : story.n === 1
+                      ? "remix"
+                      : "remixes"}
+                </span>
+              </a>
+            );
+          })}
+          {fresh && (
+            <button onClick={() => boards(true)}>
+              <small>Fresh open board</small>
+              <strong>{fresh.prompt}</strong>
+              <span>{fresh.slots.length} / 8 slots open</span>
+            </button>
+          )}
+        </section>
+      )}
       <div className="row spread">
         <div className="row">
           <button aria-pressed={!open} onClick={() => boards(false)}>
@@ -137,7 +142,7 @@ export function Shelf({
             Open Boards
           </button>
         </div>
-        {!open && (
+        {!open && (items.length > 0 || filtered || offset > 0) && (
           <div className="row">
             <select
               aria-label="Sort stories"
@@ -185,7 +190,12 @@ export function Shelf({
       {loading ? (
         <p role="status">Loading the community…</p>
       ) : error ? (
-        <p role="alert">{error}</p>
+        <p role="alert">
+          {error}{" "}
+          <a className="btn" href="#samples">
+            Browse samples <ArrowRight />
+          </a>
+        </p>
       ) : open ? (
         <>
           <p>
@@ -237,6 +247,61 @@ export function Shelf({
             ))}
           </div>
         </>
+      ) : !items.length && !filtered && !offset ? (
+        <section className="emptyShelf" aria-labelledby="first-public-zine">
+          <div>
+            <h2 id="first-public-zine">No public zines yet</h2>
+            <p>
+              Start a zine and invite friends with Collaborate. Once all eight
+              pages are approved, the host can publish it here.
+            </p>
+            <div className="row">
+              <button className="primary" onClick={create}>
+                <PenLine /> Start creating
+              </button>
+              <a className="btn" href="#samples">
+                Browse samples <ArrowRight />
+              </a>
+            </div>
+          </div>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 300 190"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          >
+            <ellipse
+              cx="150"
+              cy="165"
+              rx="104"
+              ry="9"
+              fill="currentColor"
+              stroke="none"
+              opacity=".12"
+            />
+            <g transform="rotate(-7 150 100)">
+              <path
+                fill="#ef6842"
+                d="M43 49Q104 38 150 68Q191 40 257 49V158Q199 144 150 166Q96 144 43 158Z"
+              />
+              <path
+                fill="#fffaf0"
+                d="M52 35Q111 31 150 62Q195 30 248 35V147Q190 137 150 157Q107 136 52 147Z"
+              />
+              <path d="M150 62V157M74 112Q104 108 128 119M74 126Q93 123 108 128M176 76Q194 65 224 64M176 91Q192 81 210 80" />
+              <circle cx="100" cy="75" r="17" fill="#ffbc4c" />
+              <path
+                d="M21 102Q79 108 103 89T139 96Q176 147 194 119C204 100 223 118 201 124Q228 137 276 106"
+                stroke="#d94624"
+                strokeWidth="4"
+              />
+            </g>
+            <path d="M137 19V35M129 27H145M259 19L265 9M267 27L281 22M40 32L26 22M49 23L45 12" />
+          </svg>
+        </section>
       ) : (
         <>
           <div className="stories">
@@ -321,10 +386,22 @@ export function Shelf({
             ))}
           </div>
           {!items.length && (
-            <p>
-              No public stories here yet. Try another filter or publish an
-              edition from your room.
-            </p>
+            <div className="row">
+              <p>
+                {offset ? "No more stories." : "No stories match your filters."}
+              </p>
+              {filtered && (
+                <button
+                  onClick={() => {
+                    tag("");
+                    filter("");
+                    page(0);
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
           )}
           <div className="row">
             {offset > 0 && (

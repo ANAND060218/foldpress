@@ -96,7 +96,7 @@ export default function App() {
   useEffect(() => {
     const navigate = () => {
       routeTo(location.hash.slice(1));
-      window.scrollTo(0, 0);
+      if (location.hash !== "#samples") window.scrollTo(0, 0);
       failure("");
       remoteTo(undefined);
     };
@@ -128,6 +128,11 @@ export default function App() {
   useEffect(() => {
     if (!ready) return;
     let live = true;
+    if (tab === "samples") {
+      const section = document.getElementById("samples");
+      section?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "start" });
+    }
     if (tab === "desk" && user)
       cloud
         .myRooms()
@@ -175,16 +180,22 @@ export default function App() {
       {!full && (
         <header className="top shell">
           <Brand />
-          <nav>
-            <a href="#" className={!tab ? "active" : ""}>
+          <nav aria-label="Main">
+            <a
+              href="#"
+              aria-current={!tab || tab === "samples" ? "page" : undefined}
+            >
               <Compass />
               Discover
             </a>
-            <a href="#shelf" className={tab === "shelf" ? "active" : ""}>
+            <a
+              href="#shelf"
+              aria-current={tab === "shelf" ? "page" : undefined}
+            >
               <BookMarked />
               Shelf
             </a>
-            <a href="#desk" className={tab === "desk" ? "active" : ""}>
+            <a href="#desk" aria-current={tab === "desk" ? "page" : undefined}>
               <FolderOpen />
               My studio
             </a>
@@ -225,6 +236,7 @@ export default function App() {
         <Empty text={fail} />
       ) : tab === "shelf" ? (
         <Shelf
+          create={() => create(true)}
           user={user}
           login={() => sign(true)}
           start={start}
@@ -360,8 +372,7 @@ export default function App() {
                       const match =
                         rooms.find((r) => linkedId && r.id === linkedId) ||
                         rooms.find(
-                          (r) =>
-                            r.info.title.trim().toLowerCase() === norm,
+                          (r) => r.info.title.trim().toLowerCase() === norm,
                         );
                       setConfirmDelete({
                         kind: "draft",
@@ -417,7 +428,6 @@ export default function App() {
         <footer className="shell row spread">
           <Brand />
           <nav className="footerLinks" aria-label="Information">
-            <a href="#shelf">Community shelf</a>
             {user && <a href="#settings">Settings</a>}
             <a href="#about">About</a>
             <a href="#help">Help</a>
@@ -472,8 +482,8 @@ export default function App() {
             <>
               <p>
                 This permanently deletes this shared room, all 8 pages,
-                messages, and any published editions for everyone. Only you
-                (the creator) can delete it.
+                messages, and any published editions for everyone. Only you (the
+                creator) can delete it.
               </p>
               <div className="deleteActions">
                 <button
@@ -513,8 +523,8 @@ export default function App() {
               <p>
                 This zine is also in a shared room you created (
                 <strong>{confirmDelete.room.info.title}</strong>). Remove it
-                from the shared room too? Deleting the shared room removes all
-                8 pages, messages, and published editions for everyone.
+                from the shared room too? Deleting the shared room removes all 8
+                pages, messages, and published editions for everyone.
               </p>
               <div className="deleteActions">
                 <button
@@ -693,16 +703,9 @@ function Home({ create }: { create: () => void }) {
               <PenLine />
               Start creating
             </button>
-            <button
-              className="bare large"
-              onClick={() =>
-                document
-                  .getElementById("shelf")
-                  ?.scrollIntoView({ behavior: "smooth" })
-              }
-            >
-              Explore shelf <ArrowDown />
-            </button>
+            <a className="btn bare large" href="#samples">
+              Browse samples <ArrowDown />
+            </a>
           </div>
         </div>
         <div className="feature">
@@ -745,10 +748,10 @@ function Home({ create }: { create: () => void }) {
           </div>
         </div>
       </section>
-      <section id="shelf">
-        <div className="row spread shelfhead">
-          <h2>On the shelf</h2>
-          <span className="eyebrow">Original sample editions</span>
+      <section id="samples" aria-labelledby="samples-title" tabIndex={-1}>
+        <div className="row spread sampleHead">
+          <h2 id="samples-title">Sample zines</h2>
+          <span className="eyebrow">Read or remix</span>
         </div>
         <div className="filters row">
           {["All", ...categories].map((f) => (

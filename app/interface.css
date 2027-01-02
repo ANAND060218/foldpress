@@ -120,7 +120,8 @@ button[aria-pressed="true"] {
 button[aria-pressed="true"]:hover:not(:disabled) {
   background: #27515a;
 }
-.bare {
+.bare,
+a.btn.bare {
   background: transparent;
   border-color: transparent;
 }
@@ -165,7 +166,7 @@ button[aria-pressed="true"]:hover:not(:disabled) {
   font-weight: 500;
   font-size: 15px;
 }
-.top nav a.active {
+.top nav a[aria-current="page"] {
   box-shadow: 0 2px var(--red);
   font-weight: bold;
 }
@@ -257,7 +258,8 @@ button[aria-pressed="true"]:hover:not(:disabled) {
 .intro .row {
   margin-top: 30px;
 }
-.large {
+.large,
+.btn.large {
   border-radius: 30px;
   padding: 16px 23px;
   font-size: 16px;
@@ -392,10 +394,13 @@ button[aria-pressed="true"]:hover:not(:disabled) {
     translate: 15px -4px;
   }
 }
-.shelfhead {
+#samples {
+  scroll-margin-top: 24px;
+}
+.sampleHead {
   margin: 50px 0 20px;
 }
-.shelfhead .eyebrow {
+.sampleHead .eyebrow {
   color: #586761;
   font-size: 11px;
 }
@@ -1073,7 +1078,7 @@ input[type="color"] {
   }
   .top .primary span,
   .bar button span,
-  .shelfhead .eyebrow {
+  .sampleHead .eyebrow {
     display: none;
   }
   .sign {
@@ -1134,7 +1139,7 @@ input[type="color"] {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .shelfhead {
+  .sampleHead {
     margin: 30px 0 16px;
   }
   .filters {

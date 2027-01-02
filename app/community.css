@@ -36,8 +36,36 @@
   gap: 18px;
   margin: 28px 0;
 }
+.shelfTitle {
+  margin-bottom: 26px;
+}
+.shelfTitle > div {
+  flex: 1;
+  min-width: 0;
+}
+.shelfTitle p {
+  color: #455d59;
+}
+.emptyShelf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  background: var(--mint);
+  margin: 20px 0 36px;
+  border-radius: 20px;
+  padding: clamp(24px, 4vw, 60px);
+}
+.emptyShelf > svg {
+  width: min(34%, 340px);
+  flex: none;
+}
+.emptyShelf p {
+  max-width: 48ch;
+  margin: 12px 0 22px;
+}
 .picks {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
 }
 .picks > a,
 .picks > button,
@@ -270,6 +298,31 @@
   }
 }
 @media (max-width: 740px) {
+  .shelfTitle {
+    margin-bottom: 16px;
+    align-items: flex-start;
+  }
+  .shelfTitle h1 {
+    font-size: clamp(27px, 8vw, 38px);
+  }
+  .emptyShelf {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 20px;
+  }
+  .emptyShelf h2 {
+    font-size: 27px;
+  }
+  .emptyShelf > svg {
+    width: 150px;
+    align-self: center;
+  }
+  .emptyShelf .row > * {
+    flex: 1 0 auto;
+    padding-inline: 9px;
+    font-size: 13px;
+  }
   .picks {
     grid-template-columns: 1fr;
   }
