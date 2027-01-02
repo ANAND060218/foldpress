@@ -52,9 +52,13 @@ export function Dictate({
         ja: "ja-JP",
         ko: "ko-KR",
       }[lang];
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(
+        navigator.userAgent,
+      );
       r.interimResults = true;
-      r.continuous = true;
+      r.continuous = !isMobile;
       const written = new Set<number>();
+      let lastInterim = "";
       r.onresult = (e) => {
         if (r !== rec.current) return;
         const temp = [];
@@ -64,21 +68,33 @@ export function Dictate({
           else if (!written.has(i)) {
             append(t[0].transcript);
             written.add(i);
+            lastInterim = "";
           }
         }
-        show(temp.join(" "));
+        const interimText = temp.join(" ").trim();
+        lastInterim = interimText;
+        show(interimText);
       };
       r.onend = () => {
         if (rec.current === r) {
+          if (lastInterim && written.size === 0) append(lastInterim);
           release.current();
           rec.current = null;
           start(false);
           show("");
         }
       };
-      r.onerror = () => {
-        if (rec.current === r)
-          notify("Speech stopped. Check mic access or type your prompt.");
+      r.onerror = (ev: { error?: string }) => {
+        if (rec.current === r) {
+          const errCode = ev.error;
+          notify(
+            errCode === "not-allowed"
+              ? "Allow microphone permission in your browser settings."
+              : errCode === "no-speech"
+                ? "Didn't catch speech. Try speaking closer or type instead."
+                : "Speech stopped. Check mic access or type your prompt.",
+          );
+        }
       };
       r.start();
       start(true);

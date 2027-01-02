@@ -883,3 +883,65 @@ a.btn.danger:hover {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* Floating quick actions when any layer (including drawings) is selected */
+.quickLayerBar {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(21, 46, 53, 0.94);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  max-width: 96%;
+  overflow-x: auto;
+}
+.quickLayerBar .quickLabel {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+.quickLayerBar button {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  white-space: nowrap;
+}
+.quickLayerBar button.danger {
+  background: #c53030;
+  color: #fff;
+}
+.quickLayerBar button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Keep Ask AI suggestion chips in one compact scrollable row on mobile */
+@media (max-width: 900px) {
+  .aiChips {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .aiChips button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 32px;
+    padding: 5px 10px;
+  }
+}

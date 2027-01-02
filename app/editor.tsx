@@ -735,6 +735,68 @@ export function Editor({
                 onPointerUp={up}
               >
                 <div dangerouslySetInnerHTML={{ __html: svg }} />
+                {s && !s.hidden && !draft && (
+                  <div
+                    className="quickLayerBar"
+                    role="toolbar"
+                    aria-label="Selected item actions"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span className="quickLabel">
+                      {s.kind === "pen"
+                        ? "Drawing"
+                        : s.kind[0].toUpperCase() + s.kind.slice(1)}
+                    </span>
+                    {!s.locked && ["text", "bubble"].includes(s.kind) && (
+                      <button
+                        type="button"
+                        onClick={() => setInlineEdit(true)}
+                      >
+                        Edit text
+                      </button>
+                    )}
+                    <button type="button" onClick={() => tab("Layers")}>
+                      Options
+                    </button>
+                    {!s.locked && (
+                      <>
+                        <button
+                          type="button"
+                          aria-label="Duplicate"
+                          onClick={() =>
+                            patch({
+                              layers: [
+                                ...p.layers,
+                                { ...s, id: uuid(), x: s.x + 16, y: s.y + 16 },
+                              ],
+                            })
+                          }
+                        >
+                          <Copy />
+                        </button>
+                        <button
+                          type="button"
+                          className="danger"
+                          aria-label="Delete selected item"
+                          onClick={remove}
+                        >
+                          <Trash2 />
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Deselect"
+                      onClick={() => {
+                        setInlineEdit(false);
+                        pick("");
+                      }}
+                    >
+                      Done
+                    </button>
+                  </div>
+                )}
                 {remote?.live && (
                   <LiveSurface room={remote.live} existing={p.layers} />
                 )}
