@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { samples, layer } from "../lib/book";
-import { foldFaces } from "../lib/fold";
+import { coverAt, foldFaces, foldSize } from "../lib/fold";
 import { coverage, screen } from "../lib/ink";
 import { issues } from "../lib/art";
 import { localDraft, checkedAnswer } from "../lib/assist";
@@ -48,6 +48,28 @@ test("Pinch separates the cut edges and closes to a pocket book", () => {
     v.forEach((n, k) => assert(Math.abs(start[i][k] - n) < 0.1)),
   );
   for (let n = 0; n <= 100; n++) assert(!at(n).join().includes("NaN"));
+});
+test("A closed fold has one centered, full-resolution cover at every size", () => {
+  for (const [w, h] of [
+    [320, 350],
+    [390, 530],
+    [990, 340],
+    [1440, 610],
+    [1920, 900],
+  ]) {
+    const { pageWidth, coverWidth } = foldSize(w, h);
+    assert(pageWidth * 4 < w && (pageWidth * 2 * 594) / 420 < h);
+    const at = (t: number) => foldFaces(t, pageWidth, coverWidth);
+    const handoff = at(coverAt);
+    assert(!at(coverAt - 0.01).coverOnly);
+    assert(handoff.coverOnly && at(100).coverOnly);
+    assert(Math.abs(at(coverAt - 0.01).coverWidth - handoff.coverWidth) < 1);
+    assert.equal(at(100).coverWidth, coverWidth);
+    assert(coverWidth > pageWidth && (coverWidth * 594) / 420 < h);
+    for (let t = coverAt; t < 100; t++)
+      assert(at(t + 1).coverWidth >= at(t).coverWidth);
+    assert(!at(0).coverOnly);
+  }
 });
 test("Halftone, coverage and rotated photo warnings", () => {
   const d = new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 255]);

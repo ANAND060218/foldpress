@@ -81,84 +81,77 @@ audio {
     min-height: 52px;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .stage.Unfold .sheet {
-    perspective: 1000px;
-    animation: none;
-    transform-style: preserve-3d;
-  }
-  .stage.Unfold .sheet button {
-    transform-origin: 50% 100%;
-    animation: fold-top 0.95s cubic-bezier(0.16, 0.7, 0.3, 1) both;
-  }
-  .stage.Unfold .sheet button:nth-child(-n + 4) {
-    transform: none;
-  }
-  .stage.Unfold .sheet button:nth-child(-n + 4) .art {
-    transform: rotate(180deg);
-  }
-  .stage.Unfold .sheet button:nth-child(n + 5) {
-    transform-origin: 50% 0;
-    animation-name: fold-bottom;
-  }
-  .stage.Unfold
-    .sheet
-    button:is(:first-child, :nth-child(4), :nth-child(5), :nth-child(8)) {
-    animation-delay: 0.09s;
-  }
-  @keyframes fold-top {
-    0% {
-      transform: rotateX(-96deg);
-      filter: brightness(0.55);
-    }
-    60% {
-      transform: rotateX(9deg);
-    }
-    100% {
-      transform: rotateX(0);
-      filter: brightness(1);
-    }
-  }
-  @keyframes fold-bottom {
-    0% {
-      transform: rotateX(91deg);
-      filter: brightness(0.7);
-    }
-    60% {
-      transform: rotateX(-6deg);
-    }
-    100% {
-      transform: rotateX(0);
-      filter: brightness(1);
-    }
-  }
-}
-
-.reader:has(.Unfold) .readerControls {
-  position: static;
-  margin: 10px 0 20px;
-}
 .stage.Unfold {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 16px;
+  gap: 10px;
   overflow: hidden;
-  padding-top: 6px;
 }
 .foldField {
+  width: 100%;
+  flex: 1 0 208px;
   display: grid;
   place-items: center;
-  width: 100%;
+  position: relative;
   perspective: 1400px;
-  padding: 8px 0 18px;
 }
 .stage.Unfold .sheet.crease {
-  position: relative;
+  position: absolute;
   display: block;
   aspect-ratio: 840/594;
-  width: min(91vw, max(310px, calc((100dvh - 375px) * 1.41)), 960px);
   margin: 0;
   perspective: none;
   animation: none;
   box-shadow: none;
   transform-style: preserve-3d;
+}
+.foldedBook {
+  position: absolute;
+  display: block;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 5px 2px 3px 5px;
+  background: #fff9e8;
+  opacity: 1;
+  box-shadow:
+    1px 1px #b6a27f,
+    2px 2px #fffcf0,
+    3px 3px #c7bb9f,
+    4px 4px #fff9e8,
+    5px 5px #b2a585,
+    6px 6px #f5ebce,
+    7px 7px #998b73,
+    9px 14px 13px #312d2030,
+    16px 25px 30px #142e3229;
+}
+.foldedBook:disabled {
+  opacity: 1;
+}
+.foldedBook .art {
+  border-radius: inherit;
+}
+.foldedBook:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    #31231047,
+    #fff9e62e 1.6%,
+    #452f1329 3.5%,
+    #fff9e65c 4.2%,
+    transparent 8%
+  );
+  box-shadow: inset 0 0 0 1px #30261012;
+}
+.foldedBook:enabled:hover {
+  outline: 2px solid #142e3280;
+  outline-offset: 9px;
 }
 .stage.Unfold .sheet.crease button:nth-child(n) {
   position: absolute;
@@ -170,6 +163,7 @@ audio {
   animation: none;
   transform-origin: 0 0;
   backface-visibility: hidden;
+  opacity: 1;
   box-shadow:
     inset 0 0 0 1px #173a3224,
     0 6px 14px #17252622;
@@ -204,7 +198,7 @@ audio {
   right: -4px;
 }
 .foldDesk {
-  width: min(92vw, 490px);
+  width: min(94vw, 510px);
   background: #fffaf0;
   border: 1px solid #20373420;
   border-radius: 20px;
@@ -246,11 +240,107 @@ audio {
 .foldSteps {
   display: flex;
   justify-content: space-between;
-  margin-top: 7px;
+  gap: 3px;
+  margin-top: 6px;
 }
 .foldSteps button {
   font-size: 13px;
-  padding: 6px 7px;
+  padding: 6px 9px;
+}
+.foldHelp {
+  min-height: 84px;
+  border-top: 1px solid var(--rule);
+  margin-top: 9px;
+}
+.foldComplete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 82px;
+  padding: 6px 2px 0;
+}
+.foldComplete strong {
+  font: 600 20px/1.15 var(--display);
+  letter-spacing: -0.035em;
+}
+.foldDesk .openBook {
+  background: var(--ink);
+  color: white;
+  padding: 12px 16px;
+  flex-shrink: 0;
+}
+.foldDesk .openBook:hover,
+.foldDesk .row button:hover {
+  background: #285153;
+}
+.foldDesk .openBook svg:last-child {
+  width: 16px;
+}
+@media (max-width: 480px) {
+  .foldDesk {
+    padding: 10px;
+  }
+  .foldSteps button {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+  .foldComplete strong {
+    font-size: 17px;
+  }
+  .foldDesk .openBook {
+    padding: 11px;
+    font-size: 13px;
+  }
+  .foldDesk .openBook svg:last-child {
+    display: none;
+  }
+  .foldDesk p {
+    font-size: 13px;
+  }
+}
+@media (max-height: 550px) {
+  .reader:has(.Unfold) .modes {
+    margin: 4px 0;
+  }
+  .stage.Unfold {
+    padding-bottom: 6px;
+    gap: 4px;
+  }
+  .foldDesk {
+    padding-block: 6px;
+  }
+}
+@media (min-width: 640px) and (max-height: 520px) {
+  .stage.Unfold {
+    flex-direction: row;
+    padding: 6px 2vw;
+  }
+  .foldField {
+    align-self: stretch;
+    min-height: 180px;
+  }
+  .foldDesk {
+    width: clamp(312px, 43vw, 450px);
+    flex: none;
+    padding-inline: 10px;
+  }
+  .foldSteps button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .foldDesk p {
+    font-size: 12px;
+  }
+  .foldComplete strong {
+    font-size: 17px;
+  }
+  .foldDesk .openBook {
+    padding: 10px;
+  }
+  .foldDesk .openBook svg:last-child {
+    display: none;
+  }
 }
 .reader .voiceChoice {
   padding: 4px 10px;

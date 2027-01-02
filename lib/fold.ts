@@ -1,11 +1,27 @@
 // Each face is a rigid rectangle one page wide. The slit separates columns
 // two and three so the two rows can bow in opposite directions after folding.
-export function foldFaces(t: number, width: number) {
+export const coverAt = 93;
+const ease = (v: number) => v * v * (3 - 2 * v);
+
+export function foldSize(w: number, h: number) {
+  const ratio = 420 / 594;
+  return {
+    pageWidth: Math.min(w * 0.23, Math.max(1, h - 32) * ratio * 0.5, 240),
+    coverWidth: Math.min(w * 0.62, Math.max(1, h - 58) * ratio, 364),
+  };
+}
+
+export function foldFaces(
+  t: number,
+  width: number,
+  targetWidth = width * 1.52,
+) {
   const portion = (start: number, end: number) =>
     Math.min(1, Math.max(0, (t - start) / (end - start)));
   const half = portion(0, 35),
     pinch = portion(35, 70),
-    wrap = portion(70, 100);
+    wrap = ease(portion(70, coverAt)),
+    settle = ease(portion(87, 100));
   const rad = Math.PI / 180;
   const angle = 90 * pinch;
   const cos = Math.cos(rad * angle),
@@ -25,7 +41,8 @@ export function foldFaces(t: number, width: number) {
       // directions. Column 2 and the far left face end at the spine.
       const reverse = col === 0 || col === 2;
       x = reverse ? Math.cos(a * rad) : 0;
-      z = reverse ? -Math.sin(a * rad) : 0;
+      // Separate the paper layers at the spine as the four arms converge.
+      z = (reverse ? -Math.sin(a * rad) : 0) - arm * wrap * 0.009;
       yaw = a + (reverse ? 180 : 0);
     }
     const dz = (top ? -1 : 1) * half * 0.45;
@@ -40,19 +57,16 @@ export function foldFaces(t: number, width: number) {
       (top ? "rotateX(" + 180 * half + "deg) translateY(-100%)" : "")
     );
   });
-  const tilt = (half - wrap) * -32;
-  const turn = (pinch - wrap) * -36;
-  const view =
-    "rotateX(" +
-    tilt +
-    "deg) rotateY(" +
-    turn +
-    "deg) scale(" +
-    (1 + 0.52 * wrap) +
-    ") translate3d(" +
-    -width * wrap * 0.5 +
-    "px," +
-    ((-width * 594) / 420) * 0.5 * half +
-    "px,0)";
-  return { faces, view };
+  // Finish with one opaque cover. Matching the final page's camera and
+  // dimensions keeps the handoff continuous without coplanar SVG layers.
+  const tilt = (half - wrap) * -32 + 3 * settle;
+  const turn = (pinch - wrap) * -36 - 10 * settle;
+  const pose = `rotateX(${tilt}deg) rotateY(${turn}deg) rotateZ(${-3 * settle}deg)`;
+  const base = width * (1 + 0.45 * wrap);
+  const coverWidth = base + (targetWidth - base) * settle;
+  const scale = coverWidth / Math.max(width, 0.001);
+  const x = -width * wrap * 0.5;
+  const y = -width * (594 / 420) * 0.5 * half;
+  const view = `${pose} scale(${scale}) translate3d(${x}px,${y}px,0)`;
+  return { faces, view, pose, coverWidth, coverOnly: t >= coverAt };
 }

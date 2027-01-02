@@ -417,6 +417,10 @@ export function Reader({
         {mode === "Unfold" && (
           <Fold
             book={book}
+            openBook={() => {
+              page(0);
+              set("Book");
+            }}
             choose={(n) => {
               set("Page");
               page(n);
