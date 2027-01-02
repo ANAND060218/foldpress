@@ -46,6 +46,11 @@ export function Dictate({
         te: "te-IN",
         ta: "ta-IN",
         es: "es-ES",
+        fr: "fr-FR",
+        de: "de-DE",
+        pt: "pt-BR",
+        ja: "ja-JP",
+        ko: "ko-KR",
       }[lang];
       r.interimResults = true;
       r.continuous = true;

@@ -7,15 +7,20 @@ export const langs = {
   te: "Telugu",
   ta: "Tamil",
   es: "Spanish",
+  fr: "French",
+  de: "German",
+  pt: "Portuguese",
+  ja: "Japanese",
+  ko: "Korean",
 };
 export type Lang = keyof typeof langs;
-const lang = z.enum(["en", "hi", "te", "ta", "es"]);
+const lang = z.enum(["en", "hi", "te", "ta", "es", "fr", "de", "pt", "ja", "ko"]);
 const line = (n: number) => z.string().trim().min(1).max(n);
 export const storyInput = z
   .object({
     task: z.literal("story"),
     text: line(400),
-    language: z.enum(["en", "hi", "te"]),
+    language: lang,
     tone: z.enum(["Warm", "Funny", "Poetic", "Dramatic"]).optional(),
   })
   .strict();
@@ -154,7 +159,7 @@ export function localStory(seed: string, language: Lang) {
     .trim()
     .split(/(?<=[.!?।])\s+|\n/)
     .filter(Boolean);
-  const cues = {
+  const cues = ({
     en: [
       "Where did it start?",
       "What changed?",
@@ -185,7 +190,16 @@ export function localStory(seed: string, language: Lang) {
       "చివరి నిర్ణయం.",
       "ఏం గుర్తుంది?",
     ],
-  }[language as "en" | "hi" | "te"];
+  } as Partial<Record<Lang, string[]>>)[language] || [
+    "Once upon a small hour",
+    "Look closely",
+    "Wait, what is that?",
+    "Not so fast",
+    "Stay right here",
+    "That changed everything",
+    "Almost home",
+    "What stays with you?",
+  ];
   return {
     title: seed.slice(0, 46),
     pages: cues.map((cue, i) => ({

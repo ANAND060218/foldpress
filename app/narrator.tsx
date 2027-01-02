@@ -88,6 +88,11 @@ export function Narrator({
   return (
     <details className="polly">
       <summary>Amazon Polly · {valid.filter(Boolean).length} clips</summary>
+      <p className="muted">
+        AI voices support English, Hindi, Spanish, French, German, Portuguese,
+        Japanese, and Korean. For Telugu and Tamil, use your own mic in{" "}
+        <strong>Record voiceover</strong> below.
+      </p>
       <p>
         Generate from Review subtitles. Only the lines you request go to AWS.
         Each new clip uses the preview allowance of 24 per account and 100

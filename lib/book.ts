@@ -292,7 +292,7 @@ export const pageSchema = z
     voiceover: z.string().max(400).optional(),
     tracks: z
       .partialRecord(
-        z.enum(["en", "hi", "te", "ta", "es"]),
+        z.enum(["en", "hi", "te", "ta", "es", "fr", "de", "pt", "ja", "ko"]),
         z
           .object({
             title: z.string().max(64).optional(),
