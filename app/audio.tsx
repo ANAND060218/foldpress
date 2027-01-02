@@ -163,8 +163,35 @@ export function Call({
 }) {
   const [live, update] = useState(""),
     [muted, mute] = useState(true),
+    [roster, setRoster] = useState<
+      { id: string; byline: string; self: boolean; state: "connected" | "connecting" }[]
+    >([]),
+    [lobby, setLobby] = useState<Peer[]>([]),
     stop = useRef<() => void>(() => {}),
     stream = useRef<MediaStream | null>(null);
+  useEffect(() => {
+    if (!backend || live) return;
+    let alive = true;
+    const loadLobby = async () => {
+      try {
+        const rows = (await checked(
+          backend!
+            .from("peers")
+            .select("id,byline,heartbeat")
+            .eq("room", room)
+            .gt("heartbeat", new Date(Date.now() - 25000).toISOString())
+            .limit(8),
+        )) as Peer[];
+        if (alive) setLobby(rows);
+      } catch {}
+    };
+    void loadLobby();
+    const t = setInterval(loadLobby, 6000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [room, live]);
   useEffect(() => () => stop.current(), []);
   async function join() {
     const c = backend!,
@@ -197,11 +224,17 @@ export function Call({
       for (const key of links.keys()) drop(key);
       void checked(c.from("peers").delete().eq("id", id)).catch(() => {});
       update("");
+      setRoster([]);
       mute(true);
     }
     stop.current = end;
     function connect(peer: string) {
-      const pc = new RTCPeerConnection({ iceServers: [] }),
+      const pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: "stun:stun.l.google.com:19302" },
+            { urls: "stun:stun1.l.google.com:19302" },
+          ],
+        }),
         audio = new Audio();
       links.set(peer, { pc, audio });
       pc.ontrack = (e) => {
@@ -276,11 +309,22 @@ export function Call({
         const connected = all.filter(
           (p) => links.get(p.id)?.pc.connectionState === "connected",
         );
+        setRoster(
+          all.map((p) => ({
+            id: p.id,
+            byline: p.byline,
+            self: p.id === id,
+            state:
+              p.id === id || links.get(p.id)?.pc.connectionState === "connected"
+                ? "connected"
+                : "connecting",
+          })),
+        );
         update(
           connected.length
-            ? connected.map((p) => p.byline).join(", ")
+            ? all.length + " in call"
             : all.length > 1
-              ? "Connecting peers…"
+              ? "Connecting (" + all.length + " in call)…"
               : "Waiting for others",
         );
       } catch {
@@ -324,35 +368,63 @@ export function Call({
     }
   }
   return (
-    <div className="call row">
-      {live ? (
-        <>
-          <small>{live}</small>
+    <div className="callWrap">
+      <div className="call row">
+        {live ? (
+          <>
+            <small>{live}</small>
+            <button
+              disabled={!stream.current}
+              onClick={() => {
+                stream.current
+                  ?.getAudioTracks()
+                  .forEach((t) => (t.enabled = muted));
+                mute(!muted);
+              }}
+            >
+              {muted ? <MicOff /> : <Mic />}
+              {muted ? "Unmute" : "Mute"}
+            </button>
+            <button onClick={() => stop.current()}>
+              <PhoneOff />
+              Leave
+            </button>
+          </>
+        ) : (
           <button
-            disabled={!stream.current}
-            onClick={() => {
-              stream.current
-                ?.getAudioTracks()
-                .forEach((t) => (t.enabled = muted));
-              mute(!muted);
-            }}
+            onClick={join}
+            title="Peer-to-peer audio call. Joins muted."
           >
-            {muted ? <MicOff /> : <Mic />}
-            {muted ? "Unmute" : "Mute"}
+            <Phone />
+            {lobby.length ? "Join audio (" + lobby.length + " live)" : "Join audio"}
           </button>
-          <button onClick={() => stop.current()}>
-            <PhoneOff />
-            Leave
-          </button>
-        </>
-      ) : (
-        <button
-          onClick={join}
-          title="Peer-to-peer audio, best on the same network. Joins muted."
-        >
-          <Phone />
-          Join audio
-        </button>
+        )}
+      </div>
+      {(live ? roster : lobby.map((p) => ({ id: p.id, byline: p.byline, self: false, state: "connected" as const }))).length > 0 && (
+        <div className="callRoster" aria-label="People in audio call">
+          {(live
+            ? roster
+            : lobby.map((p) => ({
+                id: p.id,
+                byline: p.byline,
+                self: false,
+                state: "connected" as const,
+              }))
+          ).map((p) => (
+            <span className="callPeer" key={p.id}>
+              <span
+                className={
+                  "callDot " + (p.state === "connected" ? "on" : "wait")
+                }
+              />
+              <b>{(p.byline || "M")[0].toUpperCase()}</b>
+              <span>
+                {p.byline}
+                {p.self ? " (you)" : ""}
+              </span>
+            </span>
+          ))}
+        </div>
       )}
     </div>
   );
