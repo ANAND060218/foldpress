@@ -945,3 +945,91 @@ a.btn.danger:hover {
     padding: 5px 10px;
   }
 }
+
+/* Clean, responsive Room action cards & Publish layout */
+.pageActionCard {
+  margin: 14px 0 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: #fffdf7;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pageActionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pageActionHead strong {
+  font-size: 16px;
+}
+.pageActionBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+button.subtleDanger {
+  color: #8f1d1d;
+  border-color: #e6c6c6;
+}
+button.subtleDanger:hover {
+  background: #fdecec;
+  border-color: #d69e9e;
+}
+.bulkBar {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px dashed var(--rule);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bulkBar small {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+.bulkBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.releaseOpts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.releaseOpts label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.releaseOpts select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 720px) {
+  .releaseOpts {
+    grid-template-columns: 1fr;
+  }
+  .pageActionBtns button,
+  .bulkBtns button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .bulkBar {
+    align-items: stretch;
+  }
+}

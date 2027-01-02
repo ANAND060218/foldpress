@@ -523,21 +523,94 @@ export function RoomView({
                   );
                 })}
               </div>
-              {row.artist && (
-                <p>
-                  <span
-                    className="ownerBadge"
-                    style={{ color: ownerColor(row.artist) }}
-                  >
-                    ● Claimed by {ownerName(row)}
-                  </span>
-                </p>
-              )}
-              <div className="row">
-                <strong>Page {pos + 1}</strong>
-                {!blind && row.artist && (
-                  <button onClick={() => joinSketch(true)}>Live sketch</button>
-                )}
+              <div className="pageActionCard">
+                <div className="pageActionHead">
+                  <strong>Page {pos + 1}</strong>
+                  {row.artist && (
+                    <span
+                      className="ownerBadge"
+                      style={{ color: ownerColor(row.artist) }}
+                    >
+                      ● Claimed by {ownerName(row)}
+                    </span>
+                  )}
+                </div>
+                <div className="pageActionBtns">
+                  {!row.artist ? (
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          await api.changePage(id, row, { artist: user.id });
+                          if (!row.content.by?.trim()) {
+                            const fresh = (await api.pagesFor(id))[row.pos];
+                            if (fresh && fresh.artist === user.id) {
+                              await api.changePage(id, fresh, {
+                                content: { ...fresh.content, by: pen },
+                              });
+                            }
+                          }
+                        })
+                      }
+                    >
+                      Claim page
+                    </button>
+                  ) : mine ? (
+                    <>
+                      <button
+                        className="primary"
+                        onClick={() => edit({ row, book: b })}
+                      >
+                        Edit page
+                      </button>
+                      {!blind && (
+                        <button onClick={() => joinSketch(true)}>
+                          Live sketch
+                        </button>
+                      )}
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          run(() =>
+                            api.changePage(id, row, {
+                              approved: !row.approved,
+                            }),
+                          )
+                        }
+                      >
+                        {row.approved ? "Undo approval" : "Approve for release"}
+                      </button>
+                      <button onClick={() => view(row)}>Page history</button>
+                      <button
+                        className="subtleDanger"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              blind
+                                ? "Release your page? Your private copy returns when you reclaim it."
+                                : "Release this page? Its artwork and narration stay for the next artist. Approval resets.",
+                            )
+                          )
+                            run(() =>
+                              api.changePage(id, row, { artist: null }),
+                            );
+                        }}
+                      >
+                        Give up page
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {!blind && row.artist && (
+                        <button onClick={() => joinSketch(true)}>
+                          Live sketch
+                        </button>
+                      )}
+                      <span className="muted">Assigned to another artist</span>
+                    </>
+                  )}
+                </div>
                 {sketch && !blind && (
                   <LiveSketch
                     book={b}
@@ -565,120 +638,80 @@ export function RoomView({
                     }
                   />
                 )}
-                {!row.artist ? (
-                  <button
-                    className="primary"
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        await api.changePage(id, row, { artist: user.id });
-                        if (!row.content.by?.trim()) {
-                          const fresh = (await api.pagesFor(id))[row.pos];
-                          if (fresh && fresh.artist === user.id) {
-                            await api.changePage(id, fresh, {
-                              content: { ...fresh.content, by: pen },
-                            });
-                          }
-                        }
-                      })
-                    }
-                  >
-                    Claim page
-                  </button>
-                ) : mine ? (
-                  <>
-                    <button
-                      className="primary"
-                      onClick={() => edit({ row, book: b })}
-                    >
-                      Edit page
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        run(() =>
-                          api.changePage(id, row, { approved: !row.approved }),
-                        )
-                      }
-                    >
-                      {row.approved ? "Undo approval" : "Approve for release"}
-                    </button>
-                    <button
-                      onClick={() => {
-                        if (
-                          confirm(
-                            blind
-                              ? "Release your page? Your private copy returns when you reclaim it."
-                              : "Release this page? Its artwork and narration stay for the next artist. Approval resets.",
-                          )
-                        )
-                          run(() => api.changePage(id, row, { artist: null }));
-                      }}
-                    >
-                      Give up page
-                    </button>
-                  </>
-                ) : (
-                  <span>Assigned to another artist</span>
-                )}
               </div>
-              {!room.one_slot &&
-                pages.some((x) => !x.artist) && (
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        for (const p of pages) {
-                          if (!p.artist)
-                            await api.changePage(id, p, { artist: user.id });
+              {((!room.one_slot && pages.some((x) => !x.artist)) ||
+                pages.some((x) => x.artist === user.id && !x.approved) ||
+                (host &&
+                  room.review_required &&
+                  !veiled &&
+                  pages.some((x) => x.approved && !x.host_ok))) && (
+                <div className="bulkBar">
+                  <small>Quick actions</small>
+                  <div className="bulkBtns">
+                    {!room.one_slot && pages.some((x) => !x.artist) && (
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          run(async () => {
+                            for (const p of pages) {
+                              if (!p.artist)
+                                await api.changePage(id, p, {
+                                  artist: user.id,
+                                });
+                            }
+                            notify("Claimed all open pages.");
+                          })
                         }
-                        notify("Claimed all open pages.");
-                      })
-                    }
-                  >
-                    Claim all open ({pages.filter((x) => !x.artist).length})
-                  </button>
-                )}
-              {pages.some((x) => x.artist === user.id && !x.approved) && (
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      for (const p of pages) {
-                        if (p.artist === user.id && !p.approved)
-                          await api.changePage(id, p, { approved: true });
-                      }
-                      notify("Approved all of your pages.");
-                    })
-                  }
-                >
-                  Approve all my pages (
-                  {pages.filter((x) => x.artist === user.id && !x.approved).length}
-                  )
-                </button>
+                      >
+                        Claim all open ({pages.filter((x) => !x.artist).length})
+                      </button>
+                    )}
+                    {pages.some((x) => x.artist === user.id && !x.approved) && (
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          run(async () => {
+                            for (const p of pages) {
+                              if (p.artist === user.id && !p.approved)
+                                await api.changePage(id, p, { approved: true });
+                            }
+                            notify("Approved all of your pages.");
+                          })
+                        }
+                      >
+                        Approve all my pages (
+                        {
+                          pages.filter(
+                            (x) => x.artist === user.id && !x.approved,
+                          ).length
+                        }
+                        )
+                      </button>
+                    )}
+                    {host &&
+                      room.review_required &&
+                      !veiled &&
+                      pages.some((x) => x.approved && !x.host_ok) && (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            run(async () => {
+                              for (const p of pages) {
+                                if (p.approved && !p.host_ok)
+                                  await api.moderate(id, p, false);
+                              }
+                              notify("Reviewed all approved pages.");
+                            })
+                          }
+                        >
+                          Approve pending reviews (
+                          {pages.filter((x) => x.approved && !x.host_ok).length}
+                          )
+                        </button>
+                      )}
+                  </div>
+                </div>
               )}
-              {host &&
-                room.review_required &&
-                !veiled &&
-                pages.some((x) => x.approved && !x.host_ok) && (
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        for (const p of pages) {
-                          if (p.approved && !p.host_ok)
-                            await api.moderate(id, p, false);
-                        }
-                        notify("Reviewed all approved pages.");
-                      })
-                    }
-                  >
-                    Approve pending reviews (
-                    {pages.filter((x) => x.approved && !x.host_ok).length})
-                  </button>
-                )}
-              {mine && <button onClick={() => view(row)}>Page history</button>}
               {history && (
                 <History
                   row={history}
@@ -726,14 +759,16 @@ export function RoomView({
                 </div>
               )}
               {host && (
-                <PublishOptions
-                  value={opts}
-                  set={options}
-                  videoReady={pages.some((x) => !!x.content.voice)}
-                />
-              )}
-              {host && (
-                <>
+                <div className="pageActionCard">
+                  <div className="pageActionHead">
+                    <strong>Publish edition</strong>
+                    <small className="muted">{count} / 8 approved</small>
+                  </div>
+                  <PublishOptions
+                    value={opts}
+                    set={options}
+                    videoReady={pages.some((x) => !!x.content.voice)}
+                  />
                   <label className="tick">
                     <input
                       type="checkbox"
@@ -742,7 +777,7 @@ export function RoomView({
                     />
                     I verified all 8 pages, credits, and sharing settings
                   </label>
-                  <div className="row host">
+                  <div className="pageActionBtns">
                     <button
                       disabled={
                         busy ||
@@ -798,7 +833,7 @@ export function RoomView({
                       Reset invite
                     </button>
                   </div>
-                </>
+                </div>
               )}
               {editions.map((v) => (
                 <div className="row" key={v.id}>
